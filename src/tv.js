@@ -211,7 +211,7 @@ const enter = {
     swap($("kick"), "Întrebarea era"); swap($("title"), S.q);
     at(T.votes, () => ids.forEach((id, i) => {
       const from = S.in.filter(v => S.votes[v] === id).map(nameOf), sub = seat(id).sub;
-      text(sub, from.length ? "votat de " + list(from) : "niciun vot");
+      text(sub, from.length ? (from.length === 1 ? "vot de la " : "voturi de la ") + list(from) : "niciun vot");
       move(sub, [{ opacity: 0, transform: "translateY(.6rem)" }, { opacity: 1, transform: "none" }], 350, "", i * 90);
     }));
     // Ordinea întoarcerii e aceeași la o reîncărcare a paginii
@@ -252,7 +252,7 @@ const update = {
     S.in.forEach(id => { const s = seat(id), on = id in S.vo; if (on && !s.el.classList.contains("done")) play("vote"); mark(s, "done", on); });
     text($("note"), S.wait > 0 ? "" : n ? `Discutați și votați pe telefon. Au votat ${n} din ${S.in.length}.` : "Cine a avut altă întrebare? Discutați, apoi votați pe telefon.");
   },
-  reveal() { text($("note"), scene !== "spot" ? "" : S.r >= S.R ? "Vedeți clasamentul de pe telefon" : "Porniți runda următoare de pe telefon"); },
+  reveal() { text($("note"), scene !== "spot" ? "" : `Apăsați „${S.r >= S.R ? "Vezi clasamentul" : "Runda următoare"}” pe un telefon`); },
   final() {
     const { fool, hit } = S.best || {}, out = [];
     if (fool) out.push(`${nameOf(fool.i)} a păcălit cei mai mulți oameni: ${fool.n}`);
@@ -265,6 +265,7 @@ const update = {
 function flood() {
   const s = seat(S.imp), e = $("flood"), far = Math.sqrt(W * W + H * H);
   e.style.left = s.x - 5 + "rem"; e.style.top = s.y - 5 + "rem"; e.style.display = "block";
+  timers.push(setTimeout(() => mark(s, "bare", 1), 400));
   const a = move(e, [{ transform: "scale(0)" }, { transform: `scale(${far / 4.6})` }], 900, "cubic-bezier(.6,0,.35,1)", 380);
   setTimeout(() => { if (S.ph === "reveal") tv.classList.add("hot"); }, calm ? 0 : 800);
   a.onfinish = () => { e.style.display = "none"; };
@@ -273,7 +274,9 @@ const dry = () => { tv.classList.remove("hot"); $("flood").style.display = "none
 
 let heroSeat = null;
 function hero(from) {
-  if (heroSeat) { heroSeat.el.remove(); seats.delete("erou"); heroSeat = null; }
+  const old = heroSeat;
+  heroSeat = null;
+  if (old) move(old.fly, [{ transform: "none", opacity: 1 }, { transform: "translateY(-5rem)", opacity: 0 }], 260, "ease-in").onfinish = () => old.el.remove();
   if (!from) return;
   const s = heroSeat = seat("erou");
   seats.delete("erou");
@@ -296,7 +299,7 @@ function spotlight(now) {
   text($("other"), quote(S.q2));
   const hits = S.in.filter(id => S.votes[id] === S.imp).map(nameOf);
   text($("caught"), hits.length ? (hits.length === 1 ? "A ghicit " : "Au ghicit ") + list(hits) + "." : "N-a ghicit nimeni!");
-  seats.forEach(s => { mark(s, "out"); mark(s, "done"); mark(s, "duel"); text(s.sub, ""); if (now) s.fresh = true; });
+  seats.forEach(s => { mark(s, "out"); mark(s, "done"); mark(s, "duel"); mark(s, "bare"); text(s.sub, ""); if (now) s.fresh = true; });
   go("spot");
   S.pl.forEach(p => {
     const s = seat(p.i), g = S.gain[p.i];

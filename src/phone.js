@@ -36,7 +36,7 @@ function home(note) {
 function join(code) {
   $("codebox").hidden = !!code; $("codein").value = code;
   $("namein").value = me.name;
-  text($("joinnote"), code ? "" : "Deschide aceeași adresă pe televizor sau pe laptop. Acolo apare codul.");
+  text($("joinnote"), code ? "" : `Deschide ${(location.host + location.pathname).replace(/\/(index\.html)?$/, "")} pe televizor sau pe laptop. Acolo apare codul.`);
   $("astv").hidden = !!code;
   go("join");
 }

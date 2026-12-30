@@ -5,7 +5,7 @@ export function unlock() {
   if (!A) return;
   if (!ctx) {
     ctx = new A();
-    out = ctx.createGain(); out.gain.value = .5; out.connect(ctx.destination);
+    out = ctx.createGain(); out.gain.value = 1.4; out.connect(ctx.destination);
   }
   if (ctx.state === "suspended") ctx.resume();
 }
