@@ -167,7 +167,7 @@ export class Game {
     const { y, m } = this.X.pair;
     if (y === "n") return typeof x === "number" && x >= 0 && x <= m && Math.floor(x) === x ? x : null;
     if (y === "o") return this.S.in.indexOf(x) >= 0 ? x : null;
-    return clean(x, 26) || null;
+    return clean(x, 30) || null;
   }
   answer(p, m) {
     const { S, X } = this;

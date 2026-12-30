@@ -183,7 +183,7 @@ test("întrebările sunt curate", () => {
     assert.ok(/[?.]$/.test(s.x), s.x); assert.ok(s.x.length <= 72, s.x.length + " " + s.x);
     assert.ok(!/[şţŞŢ]|  /.test(s.x), s.x); assert.ok(!seen.has(s.x), "dublată: " + s.x); seen.add(s.x);
     if (p.y === "n") assert.ok(s.r[0] < s.r[1] && s.r[1] <= p.m, s.x);
-    if (p.y === "c") { assert.ok(s.w.length >= 3, s.x); s.w.forEach(w => assert.ok(w.length <= 26 && w.trim() === w, w)); }
+    if (p.y === "c") { assert.ok(s.w.length >= 3, s.x); s.w.forEach(w => assert.ok(w.length <= 30 && w.trim() === w, w)); }
   }
   assert.equal(new Set(PAIRS.map(keyOf)).size, PAIRS.length);
 });
