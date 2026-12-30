@@ -1,9 +1,7 @@
 export const $ = id => document.getElementById(id);
 export const calm = !!window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-// Cuvintele cu cratimă („te-a”, „n-ai”) nu se rup la capăt de rând
-export const whole = s => String(s).replace(/-(?=[a-zăâîșț])/gi, "-\u2060");
-export const text = (e, s) => { s = whole(s); if (e.textContent !== s) e.textContent = s; };
-export const make = (tag, cls, s) => { const e = document.createElement(tag); if (cls) e.className = cls; if (s != null) e.textContent = whole(s); return e; };
+export const text = (e, s) => { if (e.textContent !== s) e.textContent = s; };
+export const make = (tag, cls, s) => { const e = document.createElement(tag); if (cls) e.className = cls; if (s != null) e.textContent = s; return e; };
 // 1 punct, 5 puncte, 20 de puncte
 export const many = (n, one, few) => n === 1 ? "1 " + one : n + (n === 0 || (n % 100 > 0 && n % 100 < 20) ? " " : " de ") + few;
 // Ghilimele românești, cu « » înăuntru dacă textul are deja ghilimele

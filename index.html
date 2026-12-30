@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preload" href="fonts/parkinsans-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/parkinsans-800-ext.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=91ae8d59">
+<link rel="stylesheet" href="style.css?v=cbbdcb55">
 </head>
 <body>
 <noscript>Jocul are nevoie de JavaScript.</noscript>
@@ -88,7 +88,7 @@
 
   <section id="p-lobby">
     <div class="grow mid">
-      <button class="pic" id="myav" aria-label="Schimbă animalul"><img alt=""><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.2-5.1M19 3.5v4.2h-4.2"/></svg></button>
+      <i class="pic">?</i>
       <h2 id="lobtitle"></h2>
       <p id="lobnote"></p>
       <button class="link small" id="rename">Schimbă numele</button>
@@ -102,7 +102,7 @@
     <div class="qcard" id="qcard">
       <p id="qtext"></p>
       <output id="typed"></output>
-      <input id="word" maxlength="30" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="send" aria-label="Răspunsul tău">
+      <input id="word" maxlength="26" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="send" aria-label="Răspunsul tău">
     </div>
     <div id="keys"></div>
     <div id="people"></div>
@@ -110,7 +110,7 @@
   </section>
 
   <section id="p-sent" class="mid">
-    <i class="pic"><img alt=""></i>
+    <i class="pic">?</i>
     <h2>Cartea ta e pe masă</h2>
     <p id="sentnote"></p>
     <button class="link" id="change">Schimbă răspunsul</button>
@@ -122,8 +122,7 @@
   </section>
 
   <section id="p-vote">
-    <div id="now"><p id="nowtext"></p><button id="done">Gata</button></div>
-    <h2 id="votetitle"></h2>
+    <h2>Cine a avut altă întrebare?</h2>
     <p id="own"></p>
     <div id="votes"></div>
     <p class="small" id="votenote"></p>
@@ -144,15 +143,12 @@
       <i class="pic" id="finpts"></i>
       <h2 id="fintitle"></h2>
       <p id="finnote"></p>
-      <p id="mytitle"></p>
     </div>
     <button class="main" id="again">Încă un joc</button>
   </section>
-
-  <div id="fxbar" aria-label="Trimite o reacție pe televizor"></div>
 </main>
 
 <p id="net" role="status" hidden></p>
-<script src="app.js?v=37f12ec6"></script>
+<script src="app.js?v=f6e18373"></script>
 </body>
 </html>

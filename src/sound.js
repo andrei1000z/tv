@@ -29,8 +29,6 @@ const SOUNDS = {
   flip() { hiss(0, .07, .4, 2600); },
   join() { tone(523, 0, .14, .22, "triangle"); tone(784, .09, .2, .22, "triangle"); },
   ask() { tone(392, 0, .16, .2, "triangle"); tone(523, .12, .16, .2, "triangle"); tone(659, .24, .3, .2, "triangle"); },
-  turn() { tone(440, 0, .09, .16, "triangle"); tone(587, .08, .14, .16, "triangle"); },
-  pop() { tone(520 + Math.random() * 260, 0, .08, .12, "sine", 980); },
   vote() { tone(880, 0, .07, .12, "sine"); },
   tick() { tone(1100, 0, .05, .16, "square"); },
   safe() { hiss(0, .07, .35, 2200); tone(330, .02, .12, .14, "triangle"); },
