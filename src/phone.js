@@ -1,10 +1,10 @@
 // Ecranul de telefon. Arată starea primită de la televizor și trimite înapoi răspunsul, votul și butonul „mai departe”.
-import { MIN, ROUNDS } from "./game.js";
+import { MIN, REACTIONS, ROUNDS } from "./game.js";
 import { Net } from "./net.js";
 import { $, awake, calm, disk, list, make, many, newId, num, quote, ranked, tab, text } from "./util.js";
 
-let net = null, room = "", S = null, Q = null, view = "", me = { id: "", name: "" };
-let heard = 0, born = 0, lastHi = 0, lastBeat = Date.now(), downSince = 0, openAt = 0, typed = "", mine = null, myVote = null, seq = 0, pressed = "";
+let net = null, room = "", S = null, Q = null, view = "", me = { id: "", name: "", av: "" };
+let heard = 0, born = 0, lastHi = 0, lastBeat = Date.now(), downSince = 0, openAt = 0, typed = "", mine = null, myVote = null, seq = 0, pressed = "", called = "", lastFx = 0;
 
 const toTv = m => { if (net) net.send("h", { ...m, i: me.id }); };
 const buzz = ms => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} };
@@ -60,7 +60,7 @@ function identity(code) {
   tab.set("me", { id: me.id, code }); disk.set("me", { id: me.id, code });
   if (old && old.id !== me.id && !live(old.id)) disk.del("live-" + old.id);
 }
-function hello() { lastHi = Date.now(); toTv({ t: "hi", n: me.name, v: S ? S.v : 0, k: Q ? Q.k : 0 }); }
+function hello() { lastHi = Date.now(); toTv({ t: "hi", n: me.name, a: me.av, v: S ? S.v : 0, k: Q ? Q.k : 0 }); }
 
 function receive(sub, m) {
   if (!m || typeof m !== "object") return;
@@ -94,14 +94,15 @@ function render() {
   // Televizorul are deja răspunsul meu de dinainte de reîncărcare
   if (S.ph === "ask" && !mine && S.done.indexOf(me.id) >= 0) mine = { k: S.k, x: null, old: true };
   const v = which(), p = player(me.id), playing = S.ph !== "lobby" && S.ph !== "final";
-  text($("pround"), playing ? `Runda ${S.r} din ${S.R}` : "");
+  text($("pround"), !playing ? "" : S.x2 ? "Ultima rundă, puncte duble" : `Runda ${S.r} din ${S.R}`);
+  if (p && p.av !== me.shown) { me.shown = me.av = p.av; disk.set("av", p.av); document.querySelectorAll("#phone .pic img").forEach(e => { e.src = `av/${p.av}.svg`; }); }
   text($("pscore"), playing && p ? many(p.s, "punct", "puncte") : "");
   if (v === "late") {
     text($("waittitle"), "Intri de la runda următoare"); text($("waitnote"), "Până atunci, uită-te la televizor."); $("waitback").hidden = true;
     return go("wait");
   }
   const first = view !== v;
-  document.body.classList.toggle("hotbody", v === "result" && S.imp === me.id);
+  document.body.classList.toggle("hotbody", v === "result" && (S.imp === me.id || !!S.all));
   go(v);
   if (draws[v]) draws[v](p, first);
 }
@@ -141,6 +142,12 @@ const draws = {
     text($("sentnote"), own + (wait.length > 3 ? `Mai așteptăm ${wait.length} jucători.` : wait.length ? "Mai așteptăm după " + list(wait) + "." : "Gata toți!"));
   },
   vote() {
+    const who = S.order[S.turn], my = who === me.id, x = who && S.a[who], v = S.y === "c" ? quote(x || "") : who ? show(x) : "";
+    $("now").hidden = !who; $("now").className = my ? "my" : ""; $("done").hidden = !my;
+    if (who) text($("nowtext"), my ? `E rândul tău! Explică: de ce ${S.y === "o" && x === me.id ? "tu" : v}?` : `${nameOf(who)} explică: ${v}`);
+    if (my && called !== S.k + ":" + S.turn) { called = S.k + ":" + S.turn; buzz([70, 50, 70]); scrollTo(0, 0); }
+    if (!who && called !== S.k + ":vot") { called = S.k + ":vot"; buzz(60); }
+    text($("votetitle"), who ? "Cine a avut altă întrebare?" : "Votați acum!");
     const same = Q && Q.k === S.k && Q.x === S.q;
     text($("own"), Q && Q.k === S.k ? (same ? "Tu ai avut întrebarea de pe televizor. Găsește omul care n-a avut-o." : `Tu ai avut altă întrebare: ${quote(Q.x)} Nu te da de gol!`) : "");
     const rows = S.in.filter(id => S.a[id] !== undefined && id !== me.id);
@@ -152,9 +159,19 @@ const draws = {
       return b;
     }));
     const left = S.in.filter(id => !(id in S.vo) && player(id).on && id !== me.id).length;
-    text($("votenote"), !myVote ? "Apasă pe un nume." : left ? "Poți schimba până votează toți." : "Gata voturile!");
+    text($("votenote"), !myVote ? "Apasă pe cine bănuiești." : who ? "Poți schimba votul până vorbesc toți." : left ? "Poți schimba până votează toți." : "Gata voturile!");
   },
   result(p) {
+    if (S.all) {
+      const got = S.gain[me.id] || 0, by = S.in.filter(id => S.votes[id] === me.id).length, at = ranked(S.pl).find(x => x.i === me.id).rank;
+      text($("restitle"), "Toți ați fost impostori!");
+      text($("resnote"), "Fiecare a avut altă întrebare. " + (by ? `Pe tine ${by === 1 ? "te-a bănuit un om" : "te-au bănuit " + by}.` : "Pe tine nu te-a bănuit nimeni!"));
+      text($("respts"), got ? "+" + many(got, "punct", "puncte") : "0 puncte");
+      text($("resrank"), `Ai ${many(p.s, "punct", "puncte")}, locul ${at}.`);
+      text($("next"), online().length < MIN ? "Vezi clasamentul" : "Runda următoare");
+      $("next").disabled = pressed === "reveal";
+      return;
+    }
     const imp = S.imp === me.id, g = S.gain[me.id] || 0, v = S.votes[me.id], total = Object.keys(S.gain).length - 1, r = ranked(S.pl).find(x => x.i === me.id);
     text($("restitle"), imp ? (g === total ? "I-ai păcălit pe toți!" : g ? `Ai păcălit ${g} din ${total}!` : "Te-au prins toți!") : v === S.imp ? "Ai ghicit!" : v ? "Nu e " + nameOf(v) + "!" : "N-ai votat");
     text($("resnote"), imp ? "Tu ai avut altă întrebare." : "Impostorul e " + nameOf(S.imp) + ".");
@@ -169,6 +186,7 @@ const draws = {
     text($("finpts"), String(p.s));
     text($("fintitle"), m.rank === 1 ? (first > 1 ? "Egalitate pe primul loc!" : "Ai câștigat!") : "Locul " + m.rank);
     text($("finnote"), `Ai strâns ${many(p.s, "punct", "puncte")} în ${many(S.r, "rundă", "runde")}.`);
+    text($("mytitle"), S.ti && S.ti[me.id] || "");
     $("again").disabled = pressed === "final";
   }
 };
@@ -224,7 +242,23 @@ function beat() {
 export function startPhone(code, toTvMode) {
   $("phone").hidden = false;
   document.body.className = "phonemode";
-  me.name = disk.get("name") || "";
+  me.name = disk.get("name") || ""; me.av = disk.get("av") || "";
+  for (let i = 0; i < REACTIONS; i++) {
+    const b = make("button"), img = make("img");
+    img.src = `av/r${i + 1}.svg`; img.alt = ["Râd", "Șoc", "Nu te cred", "Minciună", "Bravo"][i];
+    b.append(img);
+    b.onclick = () => {
+      const t = Date.now();
+      if (t - lastFx < 190) return;
+      lastFx = t; buzz(10); toTv({ t: "fx", e: i });
+      if (calm) return;
+      const f = img.cloneNode(), at = img.getBoundingClientRect();
+      f.className = "gofx"; f.style.left = at.left + "px"; f.style.top = at.top + "px"; f.style.width = at.width + "px";
+      document.body.append(f);
+      f.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${Math.random() * 60 - 30}px,-60vh) rotate(${Math.random() * 60 - 30}deg) scale(1.5)`, opacity: 0 }], { duration: 650, easing: "cubic-bezier(.4,0,.7,.6)", fill: "both" }).onfinish = () => f.remove();
+    };
+    $("fxbar").append(b);
+  }
   const keys = $("keys");
   ["1", "2", "3", "4", "5", "6", "7", "8", "9", "del", "0", "ok"].forEach(k => {
     const b = make("button", k === "ok" ? "ok" : k === "del" ? "del" : "", k === "ok" || k === "del" ? null : k);
@@ -239,6 +273,8 @@ export function startPhone(code, toTvMode) {
   $("sendword").onclick = word;
   $("word").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); word(); } };
   $("change").onclick = change;
+  $("myav").onclick = () => { buzz(10); toTv({ t: "av", a: me.av }); };
+  $("done").onclick = () => { buzz(20); $("done").disabled = true; setTimeout(() => { $("done").disabled = false; }, 900); toTv({ t: "ok", k: S.k, n: S.turn }); };
   $("start").onclick = () => next("lobby");
   $("next").onclick = () => next("reveal");
   $("again").onclick = () => next("final");

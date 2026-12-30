@@ -236,3 +236,12 @@ export function draw(used, recent, rnd) {
   const p = free[Math.floor(rnd() * free.length)], flip = rnd() < .5;
   return { used: [...used, keyOf(p)], pair: { y, m: p.m, a: flip ? p.b : p.a, b: flip ? p.a : p.b } };
 }
+
+// Pentru runda-surpriză: n întrebări diferite, toate cu același fel de răspuns (un om sau o notă de la 1 la 10)
+export function several(n, used, rnd) {
+  const y = rnd() < .6 ? "o" : "n", pool = PAIRS.filter(p => y === "o" ? p.y === "o" : p.m === 10).map(p => [(used.indexOf(keyOf(p)) < 0 ? 0 : 1) + rnd(), p]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  const list = [], keys = [];
+  // întâi câte una din fiecare pereche; abia dacă nu ajung, și a doua
+  for (const side of ["a", "b"]) for (const p of pool) if (list.length < n) { list.push(side === "a" ? (rnd() < .5 ? p.a : p.b) : list.indexOf(p.a) < 0 ? p.a : p.b); keys.push(keyOf(p)); }
+  return { y, m: y === "n" ? 10 : undefined, list, used: [...used.filter(k => keys.indexOf(k) < 0), ...keys] };
+}
