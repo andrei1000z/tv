@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<title>Întrebarea greșită</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Joc de familie pe televizor și telefoane. Toți primiți aceeași întrebare, unul primește alta. Aflați cine.">
+<meta name="theme-color" content="#0e5243">
+<meta property="og:title" content="Întrebarea greșită">
+<meta property="og:description" content="Toți primiți aceeași întrebare, unul primește alta. Aflați cine.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://andrei1000z.github.io/tv/">
+<meta property="og:image" content="https://andrei1000z.github.io/tv/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preload" href="fonts/parkinsans-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/parkinsans-800-ext.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=c8154292">
+</head>
+<body>
+<noscript>Jocul are nevoie de JavaScript.</noscript>
+
+<!-- Televizorul -->
+<div id="tv" hidden>
+  <div id="flood"></div>
+  <p id="corner"></p>
+
+  <div id="lob">
+    <div id="intro">
+      <div class="logo" aria-hidden="true"><i>?</i><i>?</i><i class="wrong">¿</i><i>?</i></div>
+      <h1>Întrebarea<br>greșită</h1>
+      <p>Toți primiți aceeași întrebare pe telefon. Unul primește alta. Aflați cine.</p>
+    </div>
+    <div id="invite">
+      <a id="qr" target="_blank" rel="noopener" aria-label="Intră în joc"></a>
+      <b>Scanează cu telefonul</b>
+      <p>sau intră cu codul pe<br><span id="addr"></span></p>
+      <strong id="code"></strong>
+    </div>
+  </div>
+
+  <div id="head">
+    <p id="kick"></p>
+    <h2 id="title"></h2>
+  </div>
+
+  <div id="spot">
+    <p class="s1">Impostorul e</p>
+    <h2 id="who"></h2>
+    <p class="s2">A primit altă întrebare:</p>
+    <h3 id="other"></h3>
+    <p class="s3" id="caught"></p>
+  </div>
+
+  <div id="table"></div>
+
+  <div id="foot">
+    <p id="note"></p>
+    <div id="bar"><i></i></div>
+  </div>
+  <p id="hint">Apasă OK pentru sunet și ecran complet</p>
+</div>
+
+<!-- Telefonul -->
+<main id="phone" hidden>
+  <header id="ptop"><span id="pround"></span><span id="pscore"></span></header>
+
+  <section id="p-join">
+    <div class="logo" aria-hidden="true"><i>?</i><i>?</i><i class="wrong">¿</i><i>?</i></div>
+    <h1>Întrebarea<br>greșită</h1>
+    <form id="joinform" novalidate>
+      <div id="codebox"><label for="codein">Codul de pe televizor</label>
+      <input id="codein" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="0000" enterkeyhint="next"></div>
+      <div><label for="namein">Cum te cheamă?</label>
+      <input id="namein" maxlength="12" autocomplete="given-name" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go"></div>
+      <button class="main">Intră în joc</button>
+    </form>
+    <p class="small" id="joinnote"></p>
+    <button class="link" id="astv">Folosește ecranul ăsta ca televizor</button>
+  </section>
+
+  <section id="p-wait" class="mid">
+    <h2 id="waittitle"></h2>
+    <p id="waitnote"></p>
+    <button class="link" id="waitback" hidden>Încearcă alt cod</button>
+  </section>
+
+  <section id="p-lobby">
+    <div class="grow mid">
+      <i class="pic">?</i>
+      <h2 id="lobtitle"></h2>
+      <p id="lobnote"></p>
+      <button class="link small" id="rename">Schimbă numele</button>
+    </div>
+    <fieldset id="rounds"><legend>Câte runde?</legend><div class="seg"></div></fieldset>
+    <button class="main" id="start"></button>
+    <button class="link" id="robots"></button>
+  </section>
+
+  <section id="p-ask">
+    <div class="qcard" id="qcard">
+      <p id="qtext"></p>
+      <output id="typed"></output>
+      <input id="word" maxlength="26" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="send" aria-label="Răspunsul tău">
+    </div>
+    <div id="keys"></div>
+    <div id="people"></div>
+    <button class="main" id="sendword">Pune cartea pe masă</button>
+  </section>
+
+  <section id="p-sent" class="mid">
+    <i class="pic">?</i>
+    <h2>Cartea ta e pe masă</h2>
+    <p id="sentnote"></p>
+    <button class="link" id="change">Schimbă răspunsul</button>
+  </section>
+
+  <section id="p-look" class="mid">
+    <div class="screen" aria-hidden="true"><i></i><i></i><i></i></div>
+    <h2>Ochii pe televizor</h2>
+  </section>
+
+  <section id="p-vote">
+    <h2>Cine a avut altă întrebare?</h2>
+    <p id="own"></p>
+    <div id="votes"></div>
+    <p class="small" id="votenote"></p>
+  </section>
+
+  <section id="p-result">
+    <div class="grow mid">
+      <h2 id="restitle"></h2>
+      <p id="resnote"></p>
+      <strong id="respts"></strong>
+      <p id="resrank"></p>
+    </div>
+    <button class="main" id="next"></button>
+  </section>
+
+  <section id="p-final">
+    <div class="grow mid">
+      <i class="pic" id="finpts"></i>
+      <h2 id="fintitle"></h2>
+      <p id="finnote"></p>
+    </div>
+    <button class="main" id="again">Încă un joc</button>
+  </section>
+</main>
+
+<p id="net" role="status" hidden></p>
+<script src="app.js?v=3f225252"></script>
+</body>
+</html>

@@ -1,0 +1,433 @@
+// Ecranul de televizor: masa, cărțile și mersul rundei. Aici rulează și regulile (Game).
+import { Game, MIN, introTimes, revealTimes } from "./game.js";
+import { Net } from "./net.js";
+import { qrcode } from "./qrcode.js";
+import { $, awake, calm, disk, list, make, many, newId, num, quote, ranked, tab, text } from "./util.js";
+import { play, unlock } from "./sound.js";
+
+const root = document.documentElement, tv = $("tv");
+const CW = 15, CH = 20;                 // cartea, în rem; 1rem = 16px pe un ecran de 1920×1080
+const wideW = 21, wideH = 15;           // la cuvinte și nume, cartea stă culcată, ca literele să fie mari
+let rem = 16, W = 120, H = 67.5;
+let game, net, code = "", S = null, scene = "lobby", key = "", timers = [], elapsed = 0, lastBeat = Date.now(), endAt = 0, downSince = 0;
+const seats = new Map();
+
+// ---------- cronologia unei scene ----------
+const clear = () => { timers.forEach(clearTimeout); timers = []; };
+// Face ceva la ms de la începutul scenei; dacă momentul a trecut (pagină reîncărcată), face pe loc
+const at = (ms, fn) => { if (ms - elapsed <= 0) fn(true); else timers.push(setTimeout(() => fn(false), ms - elapsed)); };
+const move = (e, frames, ms, easing, delay) => e.animate(frames, { duration: calm ? 1 : ms, easing: easing || "cubic-bezier(.2,.8,.2,1)", delay: calm ? 0 : delay || 0, fill: "backwards" });
+const nameOf = id => { const p = S.pl.find(x => x.i === id); return p ? p.n : "Cineva"; };
+
+// Schimbă un text cu o trecere scurtă, nu brusc
+function swap(e, s) {
+  if (e._s === s) return;
+  const first = e._s === undefined || !e.textContent;
+  e._s = s;
+  const put = () => { e.textContent = s; if (e === $("title")) { fitTitle(); if (scene === "table") layout(); } if (s) move(e, [{ opacity: 0, transform: "translateY(1.2rem)" }, { opacity: 1, transform: "none" }], 420); };
+  if (first || calm) return put();
+  const a = e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130, fill: "forwards" });
+  a.onfinish = () => { a.cancel(); if (e._s === s) put(); };
+}
+// Pe un rând dacă încape, altfel pe două rânduri cam la fel de lungi
+function fitTitle() {
+  const e = $("title"), st = e.style;
+  st.maxWidth = "none"; st.whiteSpace = "nowrap"; st.display = "inline-block";
+  let wide = 0;
+  for (const size of [5.6, 5, 4.5]) { st.fontSize = size + "rem"; wide = e.offsetWidth / rem; if (wide <= W - 16) break; }
+  st.whiteSpace = "";
+  if (wide > W - 16) for (const part of [.54, .6, .68, .8]) { st.maxWidth = wide * part + "rem"; if (e.offsetHeight < 2.4 * 4.5 * rem) break; }
+}
+
+// ---------- cărțile ----------
+function seat(id) {
+  let s = seats.get(id);
+  if (s) return s;
+  const el = make("div", "seat"), slot = make("div", "slot"), card = make("div", "card"), fly = make("div", "fly"), face = make("div", "face"), span = make("span"), label = make("div", "label"), name = make("b"), sub = make("small"), badge = make("i", "badge"), gain = make("em", "gain");
+  badge.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  face.append(span); fly.append(face); card.append(fly); label.append(name, sub);
+  el.append(slot, card, label, badge, gain);
+  $("table").append(el);
+  s = { id, el, slot, card, fly, face, span, label, name, sub, badge, gain, kind: "none", x: 0, y: 0, z: 1, fresh: true };
+  card.style.visibility = "hidden";
+  seats.set(id, s);
+  return s;
+}
+function paint(s, kind, str) {
+  s.face.className = "face " + kind;
+  s.span.textContent = kind === "back" ? "?" : kind === "wrong" ? "¿" : str;
+  s.span.style.cssText = "";
+  if (kind === "up" || kind === "score") fit(s, str);
+}
+// Cel mai mare corp de literă care încape pe carte. Într-o rundă, toate cărțile folosesc aceeași mărime.
+const SIZES = [10, 8.4, 7, 5.8, 4.8, 4, 3.4, 2.9, 2.5, 2.15, 1.8];
+let common = 0;
+function fit(s, str) {
+  const e = s.span, w = (s.wide ? 18.2 : 11.6) * rem, h = (s.wide ? 11.5 : 15.5) * rem;
+  for (let i = s.kind === "up" ? common : 0; i < SIZES.length; i++) {
+    e.style.fontSize = SIZES[i] + "rem";
+    if (e.scrollWidth <= w + 1 && e.offsetHeight <= h) return i;
+  }
+  e.style.wordBreak = "break-word";
+  return SIZES.length - 1;
+}
+const wide = () => !!game.X.pair && game.X.pair.y !== "n";
+function agree(ids) {
+  const s = seat(ids[0]), was = { cls: s.face.className, str: s.span.textContent, css: s.span.style.cssText };
+  let most = 0;
+  common = 0;
+  s.wide = wide();
+  s.el.classList.toggle("wide", s.wide);
+  ids.forEach(id => { s.span.style.cssText = ""; s.span.textContent = show(S.a[id]); most = Math.max(most, fit(s)); });
+  s.face.className = was.cls; s.span.textContent = was.str; s.span.style.cssText = was.css;
+  common = most;
+}
+function face(s, kind, str, instant) {
+  str = str == null ? "" : String(str);
+  if (s.kind === kind && s.str === str) return;
+  const was = s.kind;
+  s.kind = kind; s.str = str;
+  const turn = s.turn = (s.turn || 0) + 1;
+  if (kind === "none") {
+    if (instant || calm) { s.card.style.visibility = "hidden"; return; }
+    const a = move(s.fly, [{ transform: "none", opacity: 1 }, { transform: "translateY(-9rem) rotate(5deg)", opacity: 0 }], 300, "ease-in");
+    a.onfinish = () => { if (s.turn === turn) s.card.style.visibility = "hidden"; };
+    return;
+  }
+  if (was === "none") {
+    paint(s, kind, str);
+    s.card.style.visibility = "";
+    if (instant || calm) return;
+    const tilt = Math.random() * 24 - 12;
+    move(s.fly, [{ transform: `translateY(${H - s.y + 6}rem) rotate(${tilt}deg)` }, { transform: `translateY(-.8rem) rotate(${-tilt / 6}deg)`, offset: .78 }, { transform: "none" }], 620, "cubic-bezier(.22,.7,.3,1)");
+    return;
+  }
+  if (instant || calm) return paint(s, kind, str);
+  const a = s.face.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: 150, easing: "ease-in", fill: "forwards" });
+  a.onfinish = () => {
+    a.cancel();
+    if (s.turn !== turn) return paint(s, s.kind, s.str);
+    paint(s, kind, str);
+    move(s.face, [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], 260, "cubic-bezier(.2,.9,.3,1.25)");
+  };
+}
+const mark = (s, cls, on) => s.el.classList.toggle(cls, !!on);
+
+// ---------- așezarea pe masă ----------
+function put(s, x, y, z, room, order, flat) {
+  s.x = x; s.y = y; s.z = z; s.wide = !!flat;
+  const w = (flat ? wideW : CW) * z / 2, h = (flat ? wideH : CH) * z / 2;
+  if (s.fresh) s.el.classList.add("still");
+  mark(s, "wide", flat);
+  s.el.style.transform = `translate(${x}rem,${y}rem)`;
+  s.el.style.zIndex = order || 1;
+  s.card.style.transform = s.slot.style.transform = `scale(${z})`;
+  s.badge.style.transform = s.gain.style.transform = `translate(${w - 1.1}rem,${-h - .9}rem)`;
+  const base = scene === "spot" || scene === "lobby" ? .82 : 1, long = s.name.offsetWidth / rem || 1;
+  s.label.style.transform = `translateY(${h + (scene === "lobby" ? .7 : 1.1)}rem) scale(${Math.min(base, (room - .8) / long)})`;
+  if (s.fresh) { void s.el.offsetWidth; s.el.classList.remove("still"); s.fresh = false; }
+}
+function rows(ids, top, bottom, max, gap, tail) {
+  const n = ids.length, room = W - 11, flat = wide(), cw = flat ? wideW : CW, ch = flat ? wideH : CH;
+  const size = (cols, lines) => Math.min(max, (room - (cols - 1) * gap) / (cols * cw), ((bottom - top) / lines - tail) / ch);
+  const one = size(n, 1), two = size(Math.ceil(n / 2), 2), lines = n > 3 && two > one * 1.08 ? 2 : 1, z = lines === 2 ? two : one;
+  const first = lines === 2 ? Math.ceil(n / 2) : n, step = ch * z + tail, y0 = (top + bottom) / 2 - step * lines / 2 + ch * z / 2;
+  const pitch = Math.min(cw * z + Math.max(gap, 3), room / first);
+  ids.forEach((id, i) => {
+    const line = i < first ? 0 : 1, cols = line ? n - first : first, c = line ? i - first : i;
+    put(seat(id), W / 2 + (c - (cols - 1) / 2) * pitch, y0 + line * step, z, pitch, 1, flat);
+  });
+}
+function layout() {
+  if (!S) return;
+  let ids = S.pl.map(p => p.i);
+  if (scene === "lobby") { for (let i = ids.length; i < MIN; i++) ids.push("gol" + i); }
+  else if (scene === "table") ids = S.in;
+  else ids = ranked(S.pl).map(p => p.i);
+  for (const [id, s] of seats) if (ids.indexOf(id) < 0) { s.el.remove(); seats.delete(id); }
+  ids.forEach(id => { const p = S.pl.find(x => x.i === id), s = seat(id); text(s.name, p ? p.n : ""); mark(s, "off", p && !p.on); });
+  if (scene === "lobby") {
+    const k = Math.min(1, (H - 19.5) / 47.6);
+    $("intro").style.transform = $("invite").style.transform = `scale(${k})`;
+    const z = Math.min(.46, (W - 12) / ids.length / (CW + 3.4)), pitch = Math.max(CW * z + 2.4, Math.min(11, (W - 12) / ids.length));
+    ids.forEach((id, i) => put(seat(id), 6 + CW * z / 2 + i * pitch, H - 13.6, z, pitch));
+  } else if (scene === "table") { const h = $("head"); rows(ids, Math.max(16.5, (h.offsetTop + h.offsetHeight) / rem + 1.8), H - 6.5, 1.16, 2.6, 6.4); }
+  else if (scene === "spot") {
+    const pitch = Math.min(15, (W - 11) / ids.length), z = Math.min(.5, (pitch - 1.6) / CW);
+    ids.forEach((id, i) => put(seat(id), W / 2 + (i - (ids.length - 1) / 2) * pitch, H - 14.4, z, pitch));
+  } else {
+    // Podiumul: primul la mijloc, toți cu baza pe aceeași linie; la egalitate, cărți egale
+    const top = ranked(S.pl).slice(0, 3), rest = ids.slice(3), base = rest.length ? H - 24.5 : H - 13, big = Math.min(1.4, (base - 15.5) / CH);
+    top.forEach((p, i) => { const k = [1, .8, .66][p.rank - 1] * big; put(seat(p.i), W / 2 + [0, -1, 1][i] * (CW * big + 3.4), base - CH * k / 2, k, CW * big + 3, 3 - i); });
+    const pitch = Math.min(12, (W - 12) / Math.max(1, rest.length));
+    rest.forEach((id, i) => put(seat(id), W / 2 + (i - (rest.length - 1) / 2) * pitch, H - 14, Math.min(.4, (pitch - 1.6) / CW), pitch));
+  }
+}
+function size() {
+  rem = Math.min(innerWidth / 120, innerHeight / 62);
+  rem = Math.max(6, Math.min(rem, innerWidth / 100));
+  root.style.fontSize = rem + "px";
+  W = innerWidth / rem; H = innerHeight / rem;
+  if ($("title").textContent) fitTitle();
+  seats.forEach(s => { s.fresh = true; if (s.kind === "up" || s.kind === "score") fit(s, s.str); });
+  layout();
+}
+function go(name) { scene = name; tv.dataset.scene = name; layout(); }
+
+// ---------- scenele ----------
+const enter = {
+  lobby() {
+    dry(); hero(null);
+    seats.forEach(s => { face(s, "none", "", true); mark(s, "out"); mark(s, "done"); mark(s, "won"); });
+    swap($("kick"), ""); swap($("title"), "");
+    go("lobby");
+  },
+  ask() {
+    dry(); hero(null);
+    seats.forEach(s => { mark(s, "out"); mark(s, "done"); mark(s, "duel"); mark(s, "won"); text(s.sub, ""); if (S.done.indexOf(s.id) < 0) face(s, "none"); });
+    swap($("kick"), `Runda ${S.r} din ${S.R}`);
+    swap($("title"), S.redo ? "Altă întrebare, uitați-vă pe telefon" : "Răspundeți pe telefon");
+    go("table");
+    play("ask");
+  },
+  talk() {
+    hero(null);
+    const ids = Object.keys(S.a), T = introTimes(ids.length);
+    elapsed = T.open - (S.wait || 0);
+    swap($("kick"), `Runda ${S.r} din ${S.R}`); swap($("title"), "Răspunsurile voastre");
+    go("table");
+    agree(ids);
+    S.in.forEach(id => face(seat(id), S.a[id] === undefined ? "none" : "back", "", true));
+    S.in.filter(id => S.a[id] !== undefined).forEach((id, i) => at(T.flips + i * T.step, now => { face(seat(id), "up", show(S.a[id]), now); if (!now) play("flip"); }));
+    at(T.question, () => { swap($("kick"), "Întrebarea era"); swap($("title"), S.q); layout(); });
+  },
+  reveal() {
+    const ids = S.in.filter(id => S.a[id] !== undefined), T = revealTimes(ids.length);
+    elapsed = T.open - (S.wait || 0);
+    if (elapsed >= T.spot) return spotlight(true);
+    go("table");
+    agree(ids);
+    ids.forEach(id => { face(seat(id), "up", show(S.a[id]), true); mark(seat(id), "done"); });
+    swap($("kick"), "Întrebarea era"); swap($("title"), S.q);
+    at(T.votes, () => ids.forEach((id, i) => {
+      const from = S.in.filter(v => S.votes[v] === id).map(nameOf), sub = seat(id).sub;
+      text(sub, from.length ? "votat de " + list(from) : "niciun vot");
+      move(sub, [{ opacity: 0, transform: "translateY(.6rem)" }, { opacity: 1, transform: "none" }], 350, "", i * 90);
+    }));
+    // Ordinea întoarcerii e aceeași la o reîncărcare a paginii
+    const good = ids.filter(id => id !== S.imp).sort((a, b) => mix(a) - mix(b)), last = good[good.length - 1];
+    good.forEach((id, i) => {
+      if (i === good.length - 1 && good.length > 1) at(T.out[i] - 1300, now => { mark(seat(id), "duel", 1); mark(seat(S.imp), "duel", 1); if (!now) play("hold"); });
+      at(T.out[i], now => { const s = seat(id); face(s, "back", "", now); mark(s, "out", 1); if (id === last) { mark(s, "duel"); mark(seat(S.imp), "duel"); } if (!now) play("safe"); });
+    });
+    at(T.wrong, now => { face(seat(S.imp), "wrong", "", now); if (!now) { play("wrong"); flood(); } });
+    at(T.spot, () => spotlight(false));
+  },
+  final() {
+    dry(); hero(null);
+    const r = ranked(S.pl), win = r.filter(p => p.rank === 1);
+    seats.forEach(s => { mark(s, "out"); mark(s, "done"); mark(s, "duel"); mark(s, "won"); text(s.sub, ""); });
+    swap($("kick"), "Clasament final");
+    swap($("title"), !win.length ? "Gata jocul!" : win.length > 1 ? "Egalitate: " + list(win.map(p => p.n)) + "!" : "Câștigă " + win[0].n + "!");
+    go("final");
+    r.forEach(p => face(seat(p.i), "score", p.s));
+    play("win"); confetti();
+  }
+};
+const show = x => S.y === "o" ? nameOf(x) : typeof x === "number" ? num(x) : x;
+const mix = id => { let h = S.k * 7 + 11; for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 9973; return h; };
+
+const update = {
+  lobby() {
+    const n = S.pl.length;
+    S.pl.forEach(p => { const s = seat(p.i); if (s.kind === "none") { face(s, "back"); play("join"); } });
+    text($("note"), n === 0 ? "Merge de la 3 jucători în sus" : n < MIN ? (n === 1 ? "Mai trebuie 2 jucători" : "Mai trebuie un jucător") : `Sunteți ${n}. Apăsați „Începem” pe un telefon.`);
+  },
+  ask() {
+    S.in.forEach(id => { const s = seat(id), on = S.done.indexOf(id) >= 0; if (on && s.kind === "none") { face(s, "back"); setTimeout(() => play("land"), 330); } else if (!on) face(s, "none"); });
+    text($("note"), `Nu vă arătați ecranele. Au răspuns ${S.done.length} din ${S.in.length}.`);
+  },
+  talk() {
+    const n = S.in.filter(id => id in S.vo).length;
+    S.in.forEach(id => { const s = seat(id), on = id in S.vo; if (on && !s.el.classList.contains("done")) play("vote"); mark(s, "done", on); });
+    text($("note"), S.wait > 0 ? "" : n ? `Discutați și votați pe telefon. Au votat ${n} din ${S.in.length}.` : "Cine a avut altă întrebare? Discutați, apoi votați pe telefon.");
+  },
+  reveal() { text($("note"), scene !== "spot" ? "" : S.r >= S.R ? "Vedeți clasamentul de pe telefon" : "Porniți runda următoare de pe telefon"); },
+  final() {
+    const { fool, hit } = S.best || {}, out = [];
+    if (fool) out.push(`${nameOf(fool.i)} a păcălit cei mai mulți oameni: ${fool.n}`);
+    if (hit) out.push(`${nameOf(hit.i)} a ghicit cel mai des: de ${many(hit.n, "", "ori")}`);
+    text($("note"), out.join("   ·   "));
+  }
+};
+
+// Culoarea impostorului inundă ecranul, pornind din cartea lui
+function flood() {
+  const s = seat(S.imp), e = $("flood"), far = Math.sqrt(W * W + H * H);
+  e.style.left = s.x - 5 + "rem"; e.style.top = s.y - 5 + "rem"; e.style.display = "block";
+  const a = move(e, [{ transform: "scale(0)" }, { transform: `scale(${far / 4.6})` }], 900, "cubic-bezier(.6,0,.35,1)", 380);
+  setTimeout(() => { if (S.ph === "reveal") tv.classList.add("hot"); }, calm ? 0 : 800);
+  a.onfinish = () => { e.style.display = "none"; };
+}
+const dry = () => { tv.classList.remove("hot"); $("flood").style.display = "none"; };
+
+let heroSeat = null;
+function hero(from) {
+  if (heroSeat) { heroSeat.el.remove(); seats.delete("erou"); heroSeat = null; }
+  if (!from) return;
+  const s = heroSeat = seat("erou");
+  seats.delete("erou");
+  s.slot.remove(); s.label.remove(); s.badge.remove(); s.gain.remove();
+  s.card.style.visibility = "";
+  paint(s, "wrong"); s.kind = "wrong"; s.str = ""; s.el.className += " hero";
+  s.wide = from.wide; mark(s, "wide", s.wide);
+  s.el.classList.add("still");
+  s.el.style.transform = `translate(${from.x}rem,${from.y}rem)`; s.card.style.transform = `scale(${from.z})`; s.el.style.zIndex = 5;
+  void s.el.offsetWidth;
+  s.el.classList.remove("still");
+  return s;
+}
+function spotlight(now) {
+  const from = seat(S.imp), h = hero({ x: from.x || W / 2, y: from.y || H / 2, z: from.z || 1, wide: wide() });
+  tv.classList.add("hot");
+  swap($("kick"), ""); swap($("title"), "");
+  text($("who"), nameOf(S.imp) + "!");
+  $("who").style.fontSize = nameOf(S.imp).length > 9 ? "7rem" : "9rem";
+  text($("other"), quote(S.q2));
+  const hits = S.in.filter(id => S.votes[id] === S.imp).map(nameOf);
+  text($("caught"), hits.length ? (hits.length === 1 ? "A ghicit " : "Au ghicit ") + list(hits) + "." : "N-a ghicit nimeni!");
+  seats.forEach(s => { mark(s, "out"); mark(s, "done"); mark(s, "duel"); text(s.sub, ""); if (now) s.fresh = true; });
+  go("spot");
+  S.pl.forEach(p => {
+    const s = seat(p.i), g = S.gain[p.i];
+    face(s, "score", p.s, now);
+    if (g) { text(s.gain, "+" + g); timers.push(setTimeout(() => mark(s, "won", 1), now ? 0 : 1300)); }
+  });
+  h.el.style.transform = `translate(${W * .245}rem,${(H - 21) / 2 + 1.8}rem)`;
+  h.card.style.transform = `scale(${h.wide ? Math.min(1.7, W * .3 / wideW) : Math.min(1.7, (H - 28.5) / CH)})`;
+  setTimeout(() => { if (heroSeat === h) face(h, "up", show(S.a[S.imp]), now); }, now ? 0 : 520);
+  ["s1", "who", "s2", "other", "caught"].forEach((k, i) => move(k[0] === "s" ? document.querySelector("#spot ." + k) : $(k), [{ opacity: 0, transform: "translateX(2.4rem)" }, { opacity: 1, transform: "none" }], 520, "", now ? 0 : 160 + i * 150));
+  update.reveal();
+}
+function confetti() {
+  if (calm) return;
+  for (let i = 0; i < 26; i++) {
+    const e = make("i", "bit" + (i % 4 === 0 ? " wrong" : ""), i % 4 === 0 ? "¿" : "?"), x = Math.random() * W, z = .7 + Math.random() * .7;
+    tv.append(e);
+    e.animate([{ transform: `translate(${x}rem,-6rem) rotate(0) scale(${z})` }, { transform: `translate(${x + Math.random() * 16 - 8}rem,${H + 6}rem) rotate(${Math.random() * 900 - 450}deg) scale(${z})` }], { duration: 2600 + Math.random() * 2400, delay: Math.random() * 1500, easing: "cubic-bezier(.3,.2,.7,.9)", fill: "both" }).onfinish = () => e.remove();
+  }
+}
+
+function render(state) {
+  S = state;
+  const k = S.ph + S.k;
+  if (k !== key) {
+    clear(); key = k; elapsed = 0;
+    enter[S.ph]();
+    if (S.ph === "talk" && S.wait) timers.push(setTimeout(() => { S.wait = 0; update.talk(); clock(); }, S.wait));
+  } else layout();
+  update[S.ph]();
+  text($("corner"), scene === "lobby" ? "" : "Cod " + code);
+  clock();
+}
+// Linia de jos se scurge singură, cu o singură animație
+function clock() {
+  const bar = $("bar"), i = bar.firstElementChild, on = S.left > 0 && !(S.ph === "talk" && S.wait > 0);
+  bar.classList.toggle("on", on);
+  if (!on) { endAt = 0; return; }
+  const end = Date.now() + S.left;
+  if (Math.abs(end - endAt) < 700) return;
+  endAt = end;
+  i.style.transition = "none"; i.style.transform = `scaleX(${Math.min(1, S.left / S.dur)})`;
+  void i.offsetWidth;
+  i.style.transition = `transform ${S.left}ms linear`; i.style.transform = "scaleX(0)";
+}
+
+// ---------- camera ----------
+function save() { disk.set("host", { code, at: Date.now(), S: game.S, X: game.X }); disk.set("used", game.X.used); }
+function open(saved) {
+  if (net) net.close();
+  if (window.TV_TEST) setTimeout(() => window.TV_TEST(game));
+  code = saved ? saved.code : String(1000 + Math.floor(Math.random() * 9000));
+  const born = Date.now();
+  const mine = net = new Net({
+    onData(sub, m) {
+      if (net !== mine) return;
+      if (sub === "h") game.msg(m);
+      // Alt televizor folosește deja codul: iau altul, dacă n-a intrat nimeni
+      else if (sub === "s" && m && m.h !== game.S.h && game.S.ph === "lobby" && !game.S.pl.length && Date.now() - born < 9000) open(null);
+    },
+    onChange(up) { downSince = up ? 0 : Date.now(); if (up) publish(game.view()); }
+  });
+  downSince = Date.now();
+  const publish = s => { if (net !== mine) return; save(); render(s); mine.send("s", s); };
+  game = new Game({ saved, used: disk.get("used") || [], publish, tell: (id, m) => mine.send("p/" + id, m) });
+  key = "";
+  const url = location.origin + location.pathname.replace(/index\.html$/, "") + "#" + code;
+  qr(url);
+  $("qr").href = url;
+  text($("addr"), (location.host + location.pathname).replace(/(index\.html)?$/, "").replace(/\/$/, ""));
+  text($("code"), code);
+  save(); render(game.view());
+  mine.start(code, ["h", "s"]);
+}
+function qr(url) {
+  const q = qrcode(0, "M");
+  q.addData(url); q.make();
+  const n = q.getModuleCount();
+  let d = "";
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) { let w = 1; while (x + w < n && q.isDark(y, x + w)) w++; d += `M${x} ${y}h${w}v1h-${w}z`; x += w - 1; }
+  $("qr").innerHTML = `<svg viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}"/></svg>`;
+}
+
+// ---------- pornire ----------
+export function startTv(isTv) {
+  tv.hidden = false;
+  document.body.className = "tvmode";
+  size();
+  addEventListener("resize", size);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(size);
+  // Aceeași cameră după o reîncărcare, dar nu și în al doilea tab
+  const me = tab.get("tvid") || newId(), old = disk.get("host"), live = disk.get("tvlive");
+  tab.set("tvid", me);
+  const busy = live && live.id !== me && Date.now() - live.at < 2600;
+  if (old && live) old.at = Math.max(old.at, live.at); // până când a fost aprins, nu până la ultima schimbare
+  open(old && old.S && !busy && Date.now() - old.at < 3 * 3600e3 ? old : null);
+  disk.set("tvlive", { id: me, at: Date.now() });
+  let n = 0, said = 0;
+  setInterval(() => {
+    const t = Date.now();
+    if (t - lastBeat > 5000) net.wake();
+    lastBeat = t;
+    game.tick(net.up);
+    if (++n % 4 === 0) disk.set("tvlive", { id: me, at: t });
+    if (n % 16 === 0) net.send("s", game.view());
+    const s = endAt ? Math.ceil((endAt - t) / 1000) : 0, last = s > 0 && s <= 10;
+    tv.classList.toggle("low", last);
+    if (last && s !== said) play("tick");
+    said = s;
+    const off = !net.up && downSince && t - downSince > 4000;
+    $("net").hidden = !off;
+    if (off) text($("net"), navigator.onLine === false ? "Televizorul nu are internet. Jocul așteaptă." : t - downSince > 20000 ? "Nu mă pot conecta. Verifică netul televizorului." : "Se conectează…");
+  }, 250);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { net.wake(); awake(); } });
+  addEventListener("online", () => net.wake());
+  awake();
+
+  // OK pe telecomandă sau un click: sunet și ecran complet, iar după dezvăluire, runda următoare
+  const full = root.requestFullscreen || root.webkitRequestFullscreen, isFull = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const press = e => {
+    unlock(); awake();
+    if (e.target && e.target.closest && e.target.closest("#qr")) return;
+    if (full && !isFull() && !tv.classList.contains("pressed")) { try { const r = full.call(root); if (r && r.catch) r.catch(() => {}); } catch (x) {} }
+    else if (S.ph === "reveal") game.go("reveal", S.k);
+    tv.classList.add("pressed");
+  };
+  addEventListener("click", press);
+  addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " " || e.keyCode === 13) { e.preventDefault(); press(e); } });
+  document.addEventListener("fullscreenchange", () => { if (!isFull()) tv.classList.remove("pressed"); });
+  let idle;
+  const cursor = () => { tv.classList.remove("idle"); clearTimeout(idle); idle = setTimeout(() => tv.classList.add("idle"), 2500); };
+  addEventListener("mousemove", cursor); cursor();
+  if (isTv) $("qr").removeAttribute("href"); else text($("hint"), "Dă un click pentru sunet și ecran complet");
+}
