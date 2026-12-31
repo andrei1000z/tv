@@ -1,17 +1,18 @@
 // Ecranul de telefon. Arată starea primită de la televizor și trimite înapoi răspunsul, votul și butonul „mai departe”.
 import { MIN, ROUNDS } from "./game.js";
 import { Net } from "./net.js";
+import { pad } from "./sketch.js";
 import { $, awake, calm, disk, list, make, many, newId, num, quote, ranked, tab, text } from "./util.js";
 
 let net = null, room = "", S = null, Q = null, view = "", me = { id: "", name: "" };
-let heard = 0, born = 0, lastHi = 0, lastBeat = Date.now(), downSince = 0, openAt = 0, typed = "", mine = null, myVote = null, seq = 0, pressed = "";
+let heard = 0, born = 0, lastHi = 0, lastBeat = Date.now(), downSince = 0, openAt = 0, typed = "", mine = null, myVote = null, seq = 0, pressed = "", endAt = 0, sheet = null, sheetK = 0;
 
 const toTv = m => { if (net) net.send("h", { ...m, i: me.id }); };
 const buzz = ms => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} };
 const player = id => S.pl.find(p => p.i === id);
 const nameOf = id => { const p = player(id); return p ? p.n : "Cineva"; };
 const online = () => S.pl.filter(p => p.on);
-const show = x => S.y === "o" ? nameOf(x) : typeof x === "number" ? num(x) : x;
+const show = x => S.y === "d" ? "" : S.y === "o" ? nameOf(x) : typeof x === "number" ? num(x) : x;
 
 // Redesenează o listă doar când i s-au schimbat datele
 const draw = (e, data, fn) => { const k = JSON.stringify(data); if (e._k === k) return; e._k = k; e.textContent = ""; fn().forEach(x => e.append(x)); };
@@ -75,6 +76,7 @@ function state(N) {
   if (S && N.h === S.h && N.v < S.v) return;
   const fresh = !S || S.ph !== N.ph || S.k !== N.k;
   S = N;
+  endAt = N.ph === "ask" && N.left ? Date.now() + N.left : 0;
   if (fresh) { pressed = ""; openAt = N.wait ? Date.now() + N.wait : 0; if (N.ph === "ask") buzz(60); }
   render();
 }
@@ -128,6 +130,16 @@ const draws = {
     $("people").hidden = Q.y !== "o";
     $("word").hidden = $("sendword").hidden = Q.y !== "c";
     $("p-ask").dataset.y = Q.y;
+    $("qcard").hidden = Q.y === "d"; $("sketch").hidden = Q.y !== "d";
+    if (Q.y === "d") {
+      text($("task"), Q.x);
+      if (sheetK !== Q.k) { sheetK = Q.k; sheet.clear(); }
+      if (first) {
+        sheet.fit();
+        if (!calm) $("sheet").animate([{ transform: "translateY(40vh) rotate(7deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 480, easing: "cubic-bezier(.2,.8,.25,1)" });
+      }
+      return;
+    }
     if (Q.y === "o") draw($("people"), [S.k, S.in], () => S.in.map(id => { const b = make("button", "", id === me.id ? "Eu" : nameOf(id)); b.onclick = () => send(id); return b; }));
     if (first) {
       typed = ""; $("word").value = ""; number();
@@ -137,12 +149,13 @@ const draws = {
   },
   sent() {
     const wait = S.in.filter(id => S.done.indexOf(id) < 0 && id !== me.id && player(id).on).map(nameOf);
-    const own = mine.old ? "" : `Ai răspuns ${quote(Q.y === "o" ? (mine.x === me.id ? "Eu" : nameOf(mine.x)) : typeof mine.x === "number" ? num(mine.x) : mine.x)}. `;
+    const own = mine.old || Q.y === "d" ? "" : `Ai răspuns ${quote(Q.y === "o" ? (mine.x === me.id ? "Eu" : nameOf(mine.x)) : typeof mine.x === "number" ? num(mine.x) : mine.x)}. `;
     text($("sentnote"), own + (wait.length > 3 ? `Mai așteptăm ${wait.length} jucători.` : wait.length ? "Mai așteptăm după " + list(wait) + "." : "Gata toți!"));
   },
   vote() {
     const same = Q && Q.k === S.k && Q.x === S.q;
-    text($("own"), Q && Q.k === S.k ? (same ? "Tu ai avut întrebarea de pe televizor. " + (S.two ? "Doi au avut alta: găsește unul." : "Găsește omul care n-a avut-o.") : `Tu ai avut altă întrebare: ${quote(Q.x)} ` + (S.two ? "Mai e un impostor ca tine. Nu te da de gol!" : "Nu te da de gol!")) : "");
+    text($("own"), Q && Q.k === S.k ? (same ? (S.y === "d" ? "Tu ai desenat ce scrie pe televizor. " : "Tu ai avut întrebarea de pe televizor. ") + (S.two ? "Doi au avut altceva: găsește unul." : S.y === "d" ? "Cineva a avut altceva." : "Găsește omul care n-a avut-o.") : `Tu ai avut ${S.y === "d" ? "altceva" : "altă întrebare"}: ${quote(Q.x)} ` + (S.two ? "Mai e un impostor ca tine. Nu te da de gol!" : "Nu te da de gol!")) : "");
+    text($("votetitle"), S.y === "d" ? "Cine a desenat altceva?" : "Cine a avut altă întrebare?");
     const rows = S.in.filter(id => S.a[id] !== undefined && id !== me.id);
     draw($("votes"), [S.k, rows, rows.map(nameOf), myVote && myVote.x], () => rows.map(id => {
       const on = myVote && myVote.x === id, b = make("button", on ? "on" : ""), v = make("span", "", show(S.a[id]));
@@ -163,7 +176,7 @@ const draws = {
     }
     const bad = id => S.imps.indexOf(id) >= 0, imp = bad(me.id), g = S.gain[me.id] || 0, v = S.votes[me.id], [f, all] = S.fooled, pal = S.imps.filter(id => id !== me.id).map(nameOf);
     text($("restitle"), imp ? (f === all ? (pal.length ? "I-ați păcălit pe toți!" : "I-ai păcălit pe toți!") : f ? `${pal.length ? "Ați" : "Ai"} păcălit ${f} din ${all}!` : pal.length ? "V-au prins toți!" : "Te-au prins toți!") : v && bad(v) ? "Ai ghicit!" : v ? "Nu e " + nameOf(v) + "!" : "N-ai votat");
-    text($("resnote"), !imp ? (pal.length > 1 ? "Impostorii sunt " : "Impostorul e ") + list(pal) + "." : !pal.length ? "Tu ai avut altă întrebare." : v && bad(v) ? `L-ai găsit și pe celălalt impostor: ${pal[0]}.` : `Celălalt impostor: ${pal[0]}.`);
+    text($("resnote"), !imp ? (pal.length > 1 ? "Impostorii sunt " : "Impostorul e ") + list(pal) + "." : !pal.length ? S.y === "d" ? "Tu ai avut altceva de desenat." : "Tu ai avut altă întrebare." : v && bad(v) ? `L-ai găsit și pe celălalt impostor: ${pal[0]}.` : `Celălalt impostor: ${pal[0]}.`);
     this.tail(p, g);
   },
   tail(p, g) {
@@ -200,9 +213,10 @@ function send(x) {
   if (document.activeElement) document.activeElement.blur();
   if (calm) return render();
   // Cartea zboară spre televizor și aterizează acolo
-  const a = $("qcard").animate([{ transform: "none" }, { transform: "translateY(2vh) scale(.97)", offset: .25 }, { transform: "translateY(-110vh) rotate(9deg) scale(.8)" }], { duration: 430, easing: "cubic-bezier(.5,0,.75,.4)", fill: "forwards" });
+  const a = $(Q.y === "d" ? "sheet" : "qcard").animate([{ transform: "none" }, { transform: "translateY(2vh) scale(.97)", offset: .25 }, { transform: "translateY(-110vh) rotate(9deg) scale(.8)" }], { duration: 430, easing: "cubic-bezier(.5,0,.75,.4)", fill: "forwards" });
   a.onfinish = () => { a.cancel(); render(); };
 }
+const sendSketch = () => { if (!sheet.empty) send(sheet.data); };
 function change() {
   toTv({ t: "a", k: S.k, x: null });
   mine = null;
@@ -223,6 +237,12 @@ function beat() {
     if (S.ph === "ask" && mine && !mine.old && mine.k === S.k && S.done.indexOf(me.id) < 0 && t - mine.at > 1300) { mine.at = t; toTv({ t: "a", k: mine.k, x: mine.x }); }
     if (S.ph === "talk" && myVote && myVote.k === S.k && S.vo[me.id] !== myVote.z && t - myVote.at > 1300) { myVote.at = t; toTv({ t: "v", k: myVote.k, x: myVote.x, z: myVote.z }); }
     if (view === "look" && t >= openAt) render();
+    if (view === "ask" && endAt) {
+      const s = Math.ceil((endAt - t) / 1000);
+      if (s <= 15) text($("pscore"), s > 0 ? `Mai ai ${s} s` : "Gata timpul");
+      // la desen, când se termină timpul pleacă ce ai apucat să desenezi
+      if (Q.y === "d" && endAt - t < 1300 && !sheet.empty) sendSketch();
+    }
   } else if (t - born > 9000 && net.up) {
     text($("waittitle"), "Nu găsesc televizorul"); text($("waitnote"), `Verifică dacă pe el scrie codul ${room} și dacă jocul e deschis.`); $("waitback").hidden = false;
   }
@@ -248,6 +268,12 @@ export function startPhone(code, toTvMode) {
   const word = () => { const x = $("word").value.replace(/\s+/g, " ").trim(); if (x) send(x); else $("word").focus(); };
   $("sendword").onclick = word;
   $("word").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); word(); } };
+  sheet = pad($("canvas"), () => { $("undo").disabled = $("wipe").disabled = $("sendsketch").disabled = sheet.empty; });
+  $("undo").disabled = $("wipe").disabled = $("sendsketch").disabled = true;
+  $("undo").onclick = () => { buzz(8); sheet.undo(); };
+  $("wipe").onclick = () => { buzz(8); sheet.clear(); };
+  $("sendsketch").onclick = sendSketch;
+  addEventListener("resize", () => { if (view === "ask" && Q && Q.y === "d") sheet.fit(); });
   $("change").onclick = change;
   $("start").onclick = () => next("lobby");
   $("next").onclick = () => next("reveal");

@@ -4,6 +4,7 @@ import { Net } from "./net.js";
 import { qrcode } from "./qrcode.js";
 import { $, awake, calm, disk, list, make, newId, num, quote, ranked, tab, text, whole } from "./util.js";
 import { play, unlock } from "./sound.js";
+import { SH, SW, curve, unpack } from "./sketch.js";
 
 const root = document.documentElement, tv = $("tv");
 const CW = 15, CH = 20;                 // cartea, în rem; 1rem = 16px pe un ecran de 1920×1080
@@ -57,7 +58,13 @@ function paint(s, kind, str) {
   s.face.className = "face " + kind;
   s.span.textContent = kind === "back" ? "?" : kind === "wrong" ? "¿" : whole(str);
   s.span.style.cssText = "";
-  if (kind === "up" || kind === "score") fit(s, str);
+  if (s.art) { s.art.remove(); s.art = null; }
+  if (kind === "up" && S.y === "d") {
+    s.span.textContent = "";
+    const box = make("div");
+    box.innerHTML = `<svg class="art" viewBox="0 0 ${SW} ${SH}"><path d="${unpack(str).map(curve).join("")}"/></svg>`; // doar numere, deci sigur
+    s.face.append(s.art = box.firstChild);
+  } else if (kind === "up" || kind === "score") fit(s, str);
 }
 // Cel mai mare corp de literă care încape pe carte. Într-o rundă, toate cărțile folosesc aceeași mărime.
 const SIZES = [10, 8.4, 7, 5.8, 4.8, 4, 3.4, 2.9, 2.5, 2.15, 1.8];
@@ -71,14 +78,15 @@ function fit(s, str) {
   e.style.wordBreak = "break-word";
   return SIZES.length - 1;
 }
-const wide = () => !!game.X.pair && game.X.pair.y !== "n";
+const wide = () => !!game.X.pair && "oc".indexOf(game.X.pair.y) >= 0;
 function agree(ids) {
+  if (S.y === "d") return;
   const s = seat(ids[0]), was = { cls: s.face.className, str: s.span.textContent, css: s.span.style.cssText };
   let most = 0;
   common = 0;
   s.wide = wide();
   s.el.classList.toggle("wide", s.wide);
-  ids.forEach(id => { s.span.style.cssText = ""; s.span.textContent = whole(show(S.a[id])); most = Math.max(most, fit(s)); });
+  ids.forEach(id => { s.span.style.cssText = ""; s.span.textContent = whole(said(id)); most = Math.max(most, fit(s)); });
   s.face.className = was.cls; s.span.textContent = was.str; s.span.style.cssText = was.css;
   common = most;
 }
@@ -157,7 +165,7 @@ function layout() {
     ids.forEach((id, i) => put(seat(id), 6 + CW * z / 2 + i * pitch, H - 13.6, z, pitch));
   } else if (scene === "table" || scene === "chaos") {
     const h = $("head"), top = Math.max(16.5, (h.offsetTop + h.offsetHeight) / rem + 1.8);
-    if (scene === "table") rows(ids, top, H - 6.5, 1.16, 2.6, 6.4); else rows(ids, top, H - 6, .78, 2.6, ids.length > 6 ? 12.6 : 10.5);
+    if (scene === "table") rows(ids, top, H - 6.5, game.X.kind === "d" ? 1.6 : 1.16, 2.6, 6.4); else rows(ids, top, H - 6, .78, 2.6, ids.length > 6 ? 12.6 : 10.5);
   }
   else if (scene === "spot") {
     const pitch = Math.min(15, (W - 11) / ids.length), z = Math.min(.5, (pitch - 1.6) / CW);
@@ -176,12 +184,13 @@ function size() {
   root.style.fontSize = rem + "px";
   W = innerWidth / rem; H = innerHeight / rem;
   if ($("title").textContent) fitTitle();
-  seats.forEach(s => { s.fresh = true; if (s.kind === "up" || s.kind === "score") fit(s, s.str); });
+  seats.forEach(s => { s.fresh = true; if (!s.art && (s.kind === "up" || s.kind === "score")) fit(s, s.str); });
   layout();
 }
 function go(name) { scene = name; tv.dataset.scene = name; layout(); }
 
 // ---------- scenele ----------
+const was = () => S.y === "d" ? "Sarcina era" : "Întrebarea era";
 const round = () => S.x2 ? "Ultima rundă, cu puncte duble" : `Runda ${S.r} din ${S.R}`;
 const enter = {
   lobby() {
@@ -194,7 +203,7 @@ const enter = {
     dry(); hero(null);
     seats.forEach(s => { mark(s, "out"); mark(s, "done"); mark(s, "duel"); mark(s, "won"); text(s.sub, ""); if (S.done.indexOf(s.id) < 0) face(s, "none"); });
     swap($("kick"), round());
-    swap($("title"), S.redo ? "Altă întrebare, uitați-vă pe telefon" : "Răspundeți pe telefon");
+    swap($("title"), S.redo ? "Altă întrebare, uitați-vă pe telefon" : game.X.kind === "d" ? "Desenați pe telefon" : "Răspundeți pe telefon");
     go("table");
     play("ask");
   },
@@ -202,12 +211,12 @@ const enter = {
     hero(null);
     const ids = Object.keys(S.a), T = introTimes(ids.length);
     elapsed = T.open - (S.wait || 0);
-    swap($("kick"), round()); swap($("title"), "Răspunsurile voastre");
+    swap($("kick"), round()); swap($("title"), S.y === "d" ? "Desenele voastre" : "Răspunsurile voastre");
     go("table");
     agree(ids);
     S.in.forEach(id => face(seat(id), S.a[id] === undefined ? "none" : "back", "", true));
-    S.in.filter(id => S.a[id] !== undefined).forEach((id, i) => at(T.flips + i * T.step, now => { face(seat(id), "up", show(S.a[id]), now); if (!now) play("flip"); }));
-    at(T.question, () => { swap($("kick"), "Întrebarea era"); swap($("title"), S.q); layout(); });
+    S.in.filter(id => S.a[id] !== undefined).forEach((id, i) => at(T.flips + i * T.step, now => { face(seat(id), "up", said(id), now); if (!now) play("flip"); }));
+    at(T.question, () => { swap($("kick"), was()); swap($("title"), S.q); layout(); });
   },
   reveal() {
     const ids = S.in.filter(id => S.a[id] !== undefined), all = !!S.all, T = all ? chaosTimes(ids.length) : revealTimes(ids.length, S.imps.length);
@@ -215,8 +224,8 @@ const enter = {
     if (elapsed >= T.spot) return (all ? chaos : spotlight)(true);
     go("table");
     agree(ids);
-    ids.forEach(id => { face(seat(id), "up", show(S.a[id]), true); mark(seat(id), "done"); });
-    swap($("kick"), "Întrebarea era"); swap($("title"), S.q);
+    ids.forEach(id => { face(seat(id), "up", said(id), true); mark(seat(id), "done"); });
+    swap($("kick"), was()); swap($("title"), S.q);
     at(T.votes, () => ids.forEach((id, i) => {
       const from = S.in.filter(v => S.votes[v] === id).map(nameOf), sub = seat(id).sub;
       text(sub, from.length ? (from.length === 1 ? "vot de la " : "voturi de la ") + list(from) : "niciun vot");
@@ -247,9 +256,11 @@ const enter = {
     play("win"); confetti();
   }
 };
-const show = x => S.y === "o" ? nameOf(x) : typeof x === "number" ? num(x) : x;
+// Răspunsul cuiva, așa cum apare pe carte (la desene, desenul însuși)
+const said = id => { const x = S.a[id]; return S.y === "d" ? game.X.ans[id] : S.y === "o" ? nameOf(x) : typeof x === "number" ? num(x) : x; };
 const mix = id => { let h = S.k * 7 + 11; for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 9973; return h; };
 
+const what = () => S.y === "d" ? "altceva de desenat" : "altă întrebare";
 const update = {
   lobby() {
     const n = S.pl.length;
@@ -263,7 +274,7 @@ const update = {
   talk() {
     const n = S.in.filter(id => id in S.vo).length;
     S.in.forEach(id => { const s = seat(id), on = id in S.vo; if (on && !s.el.classList.contains("done")) play("vote"); mark(s, "done", on); });
-    text($("note"), S.wait > 0 ? "" : (S.two ? "Doi dintre voi au avut altă întrebare. " : n ? "" : "Cine a avut altă întrebare? ") + (n ? `Discutați și votați pe telefon. Au votat ${n} din ${S.in.length}.` : "Discutați, apoi votați pe telefon."));
+    text($("note"), S.wait > 0 ? "" : (S.two ? `Doi dintre voi au avut ${what()}. ` : n ? "" : `Cine a avut ${what()}? `) + (n ? `Discutați și votați pe telefon. Au votat ${n} din ${S.in.length}.` : "Discutați, apoi votați pe telefon."));
   },
   reveal() {
     const next = `Apăsați „${S.r >= S.R ? "Vezi clasamentul" : "Runda următoare"}” pe un telefon`;
@@ -293,7 +304,7 @@ function hero(list) {
     s.slot.remove(); s.label.remove(); s.badge.remove(); s.gain.remove();
     s.card.style.visibility = "";
     paint(s, "wrong"); s.kind = "wrong"; s.str = ""; s.el.className += " hero";
-    s.face.setAttribute("data-cap", list.length > 1 ? nameOf(id) : "răspunsul");
+    s.face.setAttribute("data-cap", list.length > 1 ? nameOf(id) : S.y === "d" ? "" : "răspunsul"); mark(s, "named", list.length > 1);
     s.wide = wide(); mark(s, "wide", s.wide);
     s.el.classList.add("still");
     s.el.style.transform = `translate(${from.x || W / 2}rem,${from.y || H / 2}rem)`; s.card.style.transform = `scale(${from.z || 1})`; s.el.style.zIndex = 5;
@@ -311,7 +322,7 @@ function spotlight(now) {
   swap($("kick"), ""); swap($("title"), "");
   text($("s1"), two ? "Impostorii sunt" : "Impostorul e");
   text($("who"), list(S.imps.map(nameOf)) + "!");
-  text($("s2"), two ? "Au primit altă întrebare:" : "A primit altă întrebare:");
+  text($("s2"), S.y === "d" ? (two ? "Au avut altceva de desenat:" : "A avut altceva de desenat:") : two ? "Au primit altă întrebare:" : "A primit altă întrebare:");
   text($("other"), quote(S.q2));
   const hits = S.in.filter(id => S.imps.indexOf(S.votes[id]) >= 0).map(nameOf);
   text($("caught"), (hits.length ? (hits.length === 1 ? "A ghicit " : "Au ghicit ") + list(hits) + "." : "N-a ghicit nimeni!") + (S.x2 ? " Puncte duble!" : ""));
@@ -325,7 +336,7 @@ function spotlight(now) {
   h.forEach((s, i) => {
     s.el.style.transform = `translate(${W * (two ? .222 : .245) + (i - (h.length - 1) / 2) * (cw * z + 1.6)}rem,${(H - 21) / 2 + 1.8}rem)`;
     s.card.style.transform = `scale(${z})`;
-    setTimeout(() => { if (heroes[i] === s) face(s, "up", show(S.a[S.imps[i]]), now); }, now ? 0 : 520 + i * 160);
+    setTimeout(() => { if (heroes[i] === s) face(s, "up", said(S.imps[i]), now); }, now ? 0 : 520 + i * 160);
   });
   ["s1", "who", "s2", "other", "caught"].forEach((k, i) => move($(k), [{ opacity: 0, transform: "translateX(2.4rem)" }, { opacity: 1, transform: "none" }], 520, "", now ? 0 : 160 + i * 150));
   update.reveal();
@@ -346,7 +357,7 @@ function chaos(now) {
   agree(ids);
   ids.forEach((id, i) => {
     const s = seat(id);
-    face(s, "up", show(S.a[id]), now); text(s.sub, S.all[id]);
+    face(s, "up", said(id), now); text(s.sub, S.all[id]);
     move(s.sub, [{ opacity: 0, transform: "translateY(1rem)" }, { opacity: 1, transform: "none" }], 450, "", now ? 0 : 500 + i * 160);
   });
   points(now);

@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ASK, Game, MIN, TALK, TWO, chaosTimes, introTimes, revealTimes } from "../src/game.js";
-import { PAIRS, draw, keyOf, several } from "../src/questions.js";
+import { ASK, DRAW, Game, MIN, TALK, TWO, chaosTimes, introTimes, revealTimes } from "../src/game.js";
+import { PAIRS, draw, keyOf, nextKind, several } from "../src/questions.js";
+import { doodle, isSketch } from "../src/sketch.js";
 
 // O masă de probă: televizor cu ceas fals și telefoane care țin minte ce au primit
 function table(names, seed = 1) {
@@ -13,7 +14,7 @@ function table(names, seed = 1) {
   names.forEach((n, i) => hi(i));
   const run = (ms, alive = ids) => { for (let d = 0; d < ms; d += 250) { t += 250; if (d % 3000 === 0) alive.forEach(id => { if (g.p(id)) g.msg({ t: "hi", i: id, n: names[ids.indexOf(id)], v: g.S.v, k: g.S.k }); }); g.tick(); } };
   const q = i => got[ids[i]].filter(m => m.t === "q").pop();
-  const reply = i => { const m = q(i); g.msg({ t: "a", i: ids[i], k: m.k, x: m.y === "n" ? Math.min(m.m, 5 + i) : m.y === "o" ? ids[(i + 1) % ids.length] : "răspuns " + i }); };
+  const reply = i => { const m = q(i); g.msg({ t: "a", i: ids[i], k: m.k, x: m.y === "n" ? Math.min(m.m, 5 + i) : m.y === "o" ? ids[(i + 1) % ids.length] : m.y === "d" ? doodle(rnd) : "răspuns " + i }); };
   const start = keep => { g.msg({ t: "go", i: ids[0], ph: "lobby", k: g.S.k }); if (!keep) g.X.chaos = 0; };
   return { g, ids, got, states, hi, run, q, reply, start, now: () => t, jump: ms => { t += ms; } };
 }
@@ -89,7 +90,7 @@ test("cine nu răspunde nu blochează masa", () => {
     m.start();
     const k = g.S.k, imp = ids.indexOf(g.X.imps[0]), lazy = (imp + 1) % 4;
     ids.forEach((_, i) => { if (i !== lazy) m.reply(i); });
-    m.run(ASK + 500);
+    m.run((g.X.kind === "d" ? DRAW : ASK) + 500);
     assert.equal(g.S.ph, "talk"); assert.equal(g.S.k, k); assert.equal(g.S.a[ids[lazy]], undefined);
     g.msg({ t: "v", i: ids[imp], k, x: ids[lazy], z: 1 });
     m.run(TALK + 12000);
@@ -243,15 +244,33 @@ test("întrebările sunt curate", () => {
   assert.equal(new Set(PAIRS.map(keyOf)).size, PAIRS.length);
 });
 
-test("pachetul nu repetă până nu se termină", () => {
-  let used = [], recent = [], x = 7;
-  const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647, seen = { n: [], o: [], c: [] };
-  for (let i = 0; i < 90; i++) {
-    const d = draw(used, recent, rnd), k = last(d.used);
-    assert.ok(!seen[d.pair.y].includes(k)); seen[d.pair.y].push(k);
-    if (d.pair.y !== "n") assert.notEqual(d.pair.y, last(recent));
-    used = d.used; recent = [...recent, d.pair.y].slice(-2);
+test("pachetul nu repetă până nu se termină, iar felurile vin amestecate", () => {
+  let used = [], bag = [], kind = "", x = 7, order = "";
+  const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647, seen = { n: [], o: [], c: [], d: [] };
+  for (let i = 0; i < 120; i++) {
+    const n = nextKind(bag, kind, rnd), d = draw(n.y, used, rnd), k = last(d.used);
+    assert.equal(d.pair.y, n.y); assert.notEqual(n.y, kind);
+    assert.ok(!seen[n.y].includes(k)); seen[n.y].push(k);
+    used = d.used; bag = n.bag; kind = n.y; order += n.y;
   }
-  for (let i = 0; i < 600; i++) used = draw(used, [], rnd).used;
+  assert.notEqual(order[0], "d");
+  const share = y => order.split(y).length - 1; assert.ok(share("d") >= 20 && share("d") <= 28, order); ["n", "o", "c"].forEach(y => assert.ok(share(y) >= 24, order));
+  for (let i = 0; i < 40; i++) { let s = i * 77 + 3; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; let b = [], k = "", o = ""; for (let j = 0; j < 5; j++) { const n = nextKind(b, k, r); b = n.bag; k = n.y; o += k; } assert.ok(/d/.test(o) || o.length < 5, "fără desen în 5 runde: " + o); }
+  for (let i = 0; i < 700; i++) used = draw("noc d"[i % 5].trim() || "d", used, rnd).used;
   assert.ok(used.length <= PAIRS.length);
+});
+
+test("runda cu desen: desenele rămân pe televizor, telefoanele primesc doar numele", () => {
+  let done = 0;
+  for (let seed = 1; seed < 40; seed++) {
+    const m = table(["Ana", "Dan", "Maria"], seed), { g, ids } = m;
+    m.start(); g.X.bag = ["d"]; g.deal(true);
+    if (g.X.kind !== "d") continue;
+    done++; assert.equal(g.S.dur, DRAW); assert.ok(/^Desenează /.test(m.q(0).x));
+    g.msg({ t: "a", i: ids[0], k: g.S.k, x: "<svg onload=1>" }); assert.equal(g.S.done.length, 0);
+    ids.forEach((_, i) => m.reply(i)); m.run(1000);
+    assert.equal(g.S.ph, "talk"); assert.deepEqual(Object.values(g.S.a), [1, 1, 1]); assert.ok(ids.every(id => isSketch(g.X.ans[id])));
+    assert.ok(JSON.stringify(last(m.states)).length < 1500);
+  }
+  assert.ok(done > 30);
 });

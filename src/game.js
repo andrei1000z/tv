@@ -1,11 +1,12 @@
 // Regulile jocului. Rulează doar pe televizor; telefoanele trimit mesaje și primesc starea.
 // S = ce are voie să vadă toată lumea. X = secretele (cine e impostorul, răspunsurile de până la dezvăluire).
-import { draw, several } from "./questions.js";
+import { draw, nextKind, several } from "./questions.js";
+import { doodle, isSketch } from "./sketch.js";
 
 export const MIN = 3, MAX = 12, TWO = 6, // de la TWO jucători în sus sunt doi impostori
   ROUNDS = [5, 8, 12];
 export const VER = 4; // se schimbă când starea salvată nu mai seamănă cu cea veche
-export const ASK = 60000, TALK = 120000;
+export const ASK = 60000, DRAW = 90000, TALK = 120000;
 const GONE = 12000; // atât stă un telefon tăcut până îl considerăm plecat
 
 // Cât durează pe TV întoarcerea cărților cu răspunsuri și apariția întrebării
@@ -45,7 +46,7 @@ export class Game {
     this.publish = publish; this.tell = tell; this.now = now || Date.now; this.rnd = rnd || Math.random;
     const t = this.at = this.now();
     this.S = saved ? saved.S : { v: 0, h: Math.floor(this.rnd() * 1e9).toString(36), ph: "lobby", k: 0, r: 0, R: 8, pl: [] };
-    this.X = saved ? saved.X : { ver: VER, used: used || [], recent: [], seen: {}, ans: {}, votes: {}, count: {}, st: {}, bot: {}, imps: [], pair: null, own: null, chaos: 0, last: 0, t0: 0 };
+    this.X = saved ? saved.X : { ver: VER, used: used || [], bag: [], kind: "", seen: {}, ans: {}, votes: {}, count: {}, st: {}, bot: {}, imps: [], pair: null, own: null, chaos: 0, last: 0, t0: 0 };
     if (saved) this.shift(t - saved.at);
   }
   // Televizorul a dormit: mutăm termenele, ca nimeni să nu piardă timp
@@ -169,12 +170,12 @@ export class Game {
       X.used = d.used; X.pair = { y: d.y, m: d.m, a: d.list[0] }; X.own = {};
       S.in.forEach((id, i) => { X.own[id] = d.list[i + 1]; });
     } else {
-      const d = draw(X.used, X.recent, this.rnd);
-      X.used = d.used; X.pair = d.pair;
+      const next = nextKind(X.bag, X.kind, this.rnd), d = draw(next.y, X.used, this.rnd);
+      X.bag = next.bag; X.used = d.used; X.pair = d.pair;
     }
-    X.recent = [...X.recent, X.pair.y].slice(-2);
+    X.kind = X.pair.y;
     X.ans = {}; X.votes = {}; X.last = X.t0 = t; X.bot = {};
-    S.dur = ASK; S.end = t + ASK;
+    S.dur = X.kind === "d" ? DRAW : ASK; S.end = t + S.dur;
     S.pl.filter(p => p.bot).forEach(p => { X.bot[p.i] = t + 1800 + this.rnd() * 5000; });
     this.change();
     S.in.forEach(id => this.deliver(id));
@@ -203,6 +204,7 @@ export class Game {
     const { y, m } = this.X.pair;
     if (y === "n") return typeof x === "number" && x >= 0 && x <= m && Math.floor(x) === x ? x : null;
     if (y === "o") return this.S.in.indexOf(x) >= 0 ? x : null;
+    if (y === "d") return isSketch(x) ? x : null;
     return clean(x, 30) || null;
   }
   answer(p, m) {
@@ -217,7 +219,7 @@ export class Game {
     const x = this.check(m.x);
     if (x === null) return;
     if (had && X.ans[p.i] === x) return this.tell(p.i, { t: "s", s: this.view() });
-    if (!has(X.ans, p.i)) { const st = this.stat(p.i); st.ms += this.now() - X.t0; st.n++; }
+    if (!has(X.ans, p.i) && X.kind !== "d") { const st = this.stat(p.i); st.ms += this.now() - X.t0; st.n++; }
     X.ans[p.i] = x; X.last = this.now();
     if (!had) S.done = [...S.done, p.i];
     this.change();
@@ -228,6 +230,7 @@ export class Game {
     X.imps = X.imps.filter(id => has(X.ans, id));
     S.two = (X.own ? Object.keys(X.ans).length >= TWO : X.imps.length > 1) ? 1 : 0;
     S.ph = "talk"; S.y = X.pair.y; S.q = X.pair.a.x; S.a = { ...X.ans }; S.vo = {};
+    if (S.y === "d") for (const id in S.a) S.a[id] = 1; // desenele rămân pe televizor, telefoanele n-au nevoie de ele
     S.open = t + introTimes(Object.keys(S.a).length).open;
     S.dur = TALK; S.end = S.open + TALK;
     S.pl.filter(p => p.bot).forEach(p => { X.bot[p.i] = S.open + 3000 + this.rnd() * 6000; });
@@ -331,7 +334,7 @@ export class Game {
       delete X.bot[id];
       if (S.ph === "ask") {
         const side = this.mine(id), y = X.pair.y;
-        let x = y === "o" ? any(S.in) : y === "c" ? any(side.w) : side.r[0] + Math.round(this.rnd() * (side.r[1] - side.r[0]));
+        let x = y === "d" ? doodle(this.rnd) : y === "o" ? any(S.in) : y === "c" ? any(side.w) : side.r[0] + Math.round(this.rnd() * (side.r[1] - side.r[0]));
         if (y === "n" && side.r[1] >= 300) x = Math.max(side.r[0], Math.round(x / (x > 1000 ? 500 : 50)) * (x > 1000 ? 500 : 50));
         this.answer(p, { k: S.k, x });
       } else this.vote(p, { k: S.k, x: any(Object.keys(S.a).filter(i => i !== id)) });

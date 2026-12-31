@@ -212,24 +212,45 @@ const CUVINTE = [
   ["Cu ce ai alunga un hoț din casă?", "o tigaie,o mătură,un câine,un papuc", "Cu ce mănânci cel mai bine o ciorbă?", "smântână,o lingură mare,ardei iute,pâine"]
 ];
 
+// Desene: toți desenează un lucru, impostorul altul care poate ieși la fel
+const DESENE = [
+  ["o pisică", "un tigru"], ["un câine", "o oaie"], ["un nor", "un miel"], ["un cartof", "o piatră"],
+  ["o bicicletă", "o pereche de ochelari"], ["un brad", "o săgeată"], ["un munte", "un cort"], ["o banană", "o lună"],
+  ["o ciupercă", "o umbrelă"], ["un morcov", "un cornet de înghețată"], ["un cactus", "o mână"], ["un televizor", "un cuptor cu microunde"],
+  ["un ou ochi", "o floare"], ["un telefon", "o ușă"], ["o inimă", "o căpșună"], ["un copac", "un broccoli"],
+  ["un creion", "o rachetă"], ["un tort", "o pălărie"], ["un arici", "o perie"], ["o girafă", "o macara"],
+  ["un elefant", "un aspirator"], ["un cal", "o cămilă"], ["un fluture", "o fundă"], ["un șarpe", "un râu"],
+  ["un păianjen", "un soare"], ["un robot", "un frigider"], ["o mașină", "un papuc"], ["o balenă", "un submarin"],
+  ["un melc", "un covrig"], ["o fantomă", "un om sub pătură"], ["un pinguin", "un domn la costum"], ["un om de zăpadă", "un opt"],
+  ["un bebeluș", "un bunic"], ["un om care dansează", "un om care cade"], ["un om care doarme", "un om la plajă"], ["o insulă pustie", "o farfurie de spaghete"],
+  ["un castel", "o furculiță"], ["o lumânare", "un deget"], ["un urs", "un șoarece"], ["o găină", "un dinozaur"],
+  ["omul din stânga ta", "un extraterestru"], ["omul din dreapta ta", "un pirat"], ["propria ta față", "un cartof fericit"], ["cum arăți dimineața", "un monstru"],
+  ["cum te simți azi", "o furtună"], ["camera ta", "o peșteră"], ["vacanța perfectă", "un naufragiu"], ["ce ai mâncat azi", "ceva ce ai găsi la gunoi"]
+];
+
 const MULT = 9999999;
 const bag = s => s.split(",");
-// y: felul răspunsului (n = număr, o = om, c = cuvânt), m: cel mai mare număr acceptat
+// y: felul răspunsului (n = număr, o = om, c = cuvânt, d = desen), m: cel mai mare număr acceptat
 export const PAIRS = [
   ...NUMERE.map(([a, a0, a1, b, b0, b1]) => ({ y: "n", m: MULT, a: { x: a, r: [a0, a1] }, b: { x: b, r: [b0, b1] } })),
   ...NOTE.map(([a, b]) => ({ y: "n", m: 10, a: { x: a, r: [2, 10] }, b: { x: b, r: [1, 9] } })),
   ...PROCENTE.map(([a, b]) => ({ y: "n", m: 100, a: { x: a, r: [5, 100] }, b: { x: b, r: [5, 90] } })),
   ...OAMENI.map(([a, b]) => ({ y: "o", a: { x: a }, b: { x: b } })),
+  ...DESENE.map(([a, b]) => ({ y: "d", a: { x: "Desenează " + a + "." }, b: { x: "Desenează " + b + "." } })),
   ...CUVINTE.map(([a, aw, b, bw]) => ({ y: "c", a: { x: a, w: bag(aw) }, b: { x: b, w: bag(bw) } }))
 ];
 
 export const keyOf = pair => { let h = 5381; for (const c of pair.a.x) h = (h * 33 ^ c.charCodeAt(0)) >>> 0; return h.toString(36); };
 
-// Alege o pereche nefolosită. Felurile se amestecă: oamenii și cuvintele nu vin de două ori la rând.
-export function draw(used, recent, rnd) {
-  const last = recent[recent.length - 1];
-  const kinds = ["n", "n", "n", "o", "o", "o", "c", "c", "c"].filter(y => y === "n" ? !(last === "n" && recent[recent.length - 2] === "n") : y !== last);
-  const y = kinds[Math.floor(rnd() * kinds.length)];
+// Felurile vin amestecate: în fiecare cinci runde e un desen și cel puțin câte unul din celelalte, niciodată același de două ori la rând
+export function nextKind(bag, last, rnd) {
+  let i;
+  while ((i = bag.findIndex(y => y !== last && (last || y !== "d"))) < 0) // primul joc nu începe cu un desen
+    bag = [...bag, ...["n", "o", "c", "d", "noc"[Math.floor(rnd() * 3)]].map(y => [rnd(), y]).sort((a, b) => a[0] - b[0]).map(x => x[1])];
+  return { y: bag[i], bag: bag.filter((_, j) => j !== i) };
+}
+// Alege o pereche nefolosită de felul cerut
+export function draw(y, used, rnd) {
   const all = PAIRS.filter(p => p.y === y);
   let free = all.filter(p => used.indexOf(keyOf(p)) < 0);
   if (!free.length) { const keys = all.map(keyOf); used = used.filter(k => keys.indexOf(k) < 0); free = all; }
