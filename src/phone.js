@@ -101,7 +101,7 @@ function render() {
     return go("wait");
   }
   const first = view !== v;
-  document.body.classList.toggle("hotbody", v === "result" && S.imps.indexOf(me.id) >= 0);
+  document.body.classList.toggle("hotbody", v === "result" && (S.imps.indexOf(me.id) >= 0 || !!S.all));
   go(v);
   if (draws[v]) draws[v](p, first);
 }
@@ -155,11 +155,20 @@ const draws = {
     text($("votenote"), !myVote ? "Apasă pe un nume." : left ? "Poți schimba până votează toți." : "Gata voturile!");
   },
   result(p) {
-    const bad = id => S.imps.indexOf(id) >= 0, imp = bad(me.id), g = S.gain[me.id] || 0, v = S.votes[me.id], [f, all] = S.fooled, r = ranked(S.pl).find(x => x.i === me.id), pal = S.imps.filter(id => id !== me.id).map(nameOf);
+    if (S.all) {
+      const got = S.gain[me.id] || 0, by = S.in.filter(id => S.votes[id] === me.id).length;
+      text($("restitle"), "Toți ați fost impostori!");
+      text($("resnote"), "Fiecare a avut altă întrebare. " + (by ? `Pe tine ${by === 1 ? "te-a bănuit un om" : "te-au bănuit " + by}.` : "Pe tine nu te-a bănuit nimeni!"));
+      return this.tail(p, got);
+    }
+    const bad = id => S.imps.indexOf(id) >= 0, imp = bad(me.id), g = S.gain[me.id] || 0, v = S.votes[me.id], [f, all] = S.fooled, pal = S.imps.filter(id => id !== me.id).map(nameOf);
     text($("restitle"), imp ? (f === all ? (pal.length ? "I-ați păcălit pe toți!" : "I-ai păcălit pe toți!") : f ? `${pal.length ? "Ați" : "Ai"} păcălit ${f} din ${all}!` : pal.length ? "V-au prins toți!" : "Te-au prins toți!") : v && bad(v) ? "Ai ghicit!" : v ? "Nu e " + nameOf(v) + "!" : "N-ai votat");
     text($("resnote"), !imp ? (pal.length > 1 ? "Impostorii sunt " : "Impostorul e ") + list(pal) + "." : !pal.length ? "Tu ai avut altă întrebare." : v && bad(v) ? `L-ai găsit și pe celălalt impostor: ${pal[0]}.` : `Celălalt impostor: ${pal[0]}.`);
+    this.tail(p, g);
+  },
+  tail(p, g) {
     text($("respts"), g ? "+" + many(g, "punct", "puncte") : "0 puncte");
-    text($("resrank"), `Ai ${many(p.s, "punct", "puncte")}, locul ${r.rank}.`);
+    text($("resrank"), `Ai ${many(p.s, "punct", "puncte")}, locul ${ranked(S.pl).find(x => x.i === me.id).rank}.`);
     const last = S.r >= S.R, few = online().length < MIN;
     text($("next"), last || few ? "Vezi clasamentul" : "Runda următoare");
     $("next").disabled = pressed === "reveal";

@@ -1,6 +1,6 @@
 // Regulile jocului. Rulează doar pe televizor; telefoanele trimit mesaje și primesc starea.
 // S = ce are voie să vadă toată lumea. X = secretele (cine e impostorul, răspunsurile de până la dezvăluire).
-import { draw } from "./questions.js";
+import { draw, several } from "./questions.js";
 
 export const MIN = 3, MAX = 12, TWO = 6, // de la TWO jucători în sus sunt doi impostori
   ROUNDS = [5, 8, 12];
@@ -27,6 +27,14 @@ export const revealTimes = (n, k = 1) => {
   return { votes, out, wrong, spot: end + 1500, open: end + 3000 };
 };
 
+// Runda-surpriză: prima carte iese greșită, apoi a doua, apoi toate
+export const chaosTimes = n => {
+  const votes = 700, out = [votes + 2600, votes + 4700], step = Math.min(420, 2400 / n);
+  for (let i = 2; i < n; i++) out.push(out[1] + 1100 + (i - 2) * step);
+  const wrong = out[n - 1];
+  return { votes, out, wrong, spot: wrong + 1700, open: wrong + 3400 };
+};
+
 const plain = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 const clean = (s, max) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max).trim();
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -37,7 +45,7 @@ export class Game {
     this.publish = publish; this.tell = tell; this.now = now || Date.now; this.rnd = rnd || Math.random;
     const t = this.at = this.now();
     this.S = saved ? saved.S : { v: 0, h: Math.floor(this.rnd() * 1e9).toString(36), ph: "lobby", k: 0, r: 0, R: 8, pl: [] };
-    this.X = saved ? saved.X : { ver: VER, used: used || [], recent: [], seen: {}, ans: {}, votes: {}, count: {}, st: {}, bot: {}, imps: [], pair: null, last: 0, t0: 0 };
+    this.X = saved ? saved.X : { ver: VER, used: used || [], recent: [], seen: {}, ans: {}, votes: {}, count: {}, st: {}, bot: {}, imps: [], pair: null, own: null, chaos: 0, last: 0, t0: 0 };
     if (saved) this.shift(t - saved.at);
   }
   // Televizorul a dormit: mutăm termenele, ca nimeni să nu piardă timp
@@ -127,6 +135,8 @@ export class Game {
     if (ph === "lobby" && enough) {
       S.pl.forEach(p => { p.s = 0; });
       this.X.count = {}; this.X.st = {};
+      // Runda-surpriză vine în cam două din trei jocuri, niciodată în primele două runde sau în ultima
+      this.X.chaos = this.rnd() < .67 ? 3 + Math.floor(this.rnd() * (S.R - 3)) : 0;
       S.r = 1;
       this.deal();
     } else if (ph === "reveal" && this.now() >= S.open) {
@@ -134,7 +144,7 @@ export class Game {
       else { S.r++; this.deal(); }
     } else if (ph === "final") this.lobby();
   }
-  reset() { for (const f of ["in", "done", "q", "y", "a", "vo", "two", "imps", "fooled", "q2", "votes", "gain", "ti", "x2", "end", "open", "dur", "redo"]) delete this.S[f]; }
+  reset() { for (const f of ["in", "done", "q", "y", "a", "vo", "two", "imps", "fooled", "q2", "votes", "gain", "all", "ti", "x2", "end", "open", "dur", "redo"]) delete this.S[f]; }
   lobby() {
     this.reset();
     this.S.ph = "lobby"; this.S.r = 0;
@@ -150,11 +160,19 @@ export class Game {
     S.ph = "ask"; S.k++;
     S.in = this.online.map(p => p.i); S.done = [];
     if (redo) X.imps.forEach(id => { X.count[id]--; });
-    X.imps = [];
-    for (let k = S.in.length >= TWO ? 2 : 1; k > 0; k--) X.imps.push(this.pick(S.in.filter(id => X.imps.indexOf(id) < 0)));
+    X.imps = []; X.own = null;
+    if (X.chaos !== S.r) for (let k = S.in.length >= TWO ? 2 : 1; k > 0; k--) X.imps.push(this.pick(S.in.filter(id => X.imps.indexOf(id) < 0)));
     X.imps.forEach(id => { X.count[id] = (X.count[id] || 0) + 1; });
-    const d = draw(X.used, X.recent, this.rnd);
-    X.used = d.used; X.pair = d.pair; X.recent = [...X.recent, d.pair.y].slice(-2);
+    if (X.chaos === S.r) {
+      // Toți primesc întrebări diferite, iar pe TV apare una pe care n-a avut-o nimeni
+      const d = several(S.in.length + 1, X.used, this.rnd);
+      X.used = d.used; X.pair = { y: d.y, m: d.m, a: d.list[0] }; X.own = {};
+      S.in.forEach((id, i) => { X.own[id] = d.list[i + 1]; });
+    } else {
+      const d = draw(X.used, X.recent, this.rnd);
+      X.used = d.used; X.pair = d.pair;
+    }
+    X.recent = [...X.recent, X.pair.y].slice(-2);
     X.ans = {}; X.votes = {}; X.last = X.t0 = t; X.bot = {};
     S.dur = ASK; S.end = t + ASK;
     S.pl.filter(p => p.bot).forEach(p => { X.bot[p.i] = t + 1800 + this.rnd() * 5000; });
@@ -170,11 +188,11 @@ export class Game {
   }
   bad(id) { return this.X.imps.indexOf(id) >= 0; }
   // Întrebarea primită de fiecare
-  mine(id) { return this.bad(id) ? this.X.pair.b : this.X.pair.a; }
+  mine(id) { const { X } = this; return X.own ? X.own[id] || X.pair.a : this.bad(id) ? X.pair.b : X.pair.a; }
   // Sunt destule răspunsuri: cel puțin un impostor, iar ceilalți sunt mai mulți
   enough() {
     const ids = Object.keys(this.X.ans), bad = ids.filter(id => this.bad(id)).length;
-    return ids.length >= MIN && bad > 0 && ids.length - bad > bad;
+    return ids.length >= MIN && (!!this.X.own || bad > 0 && ids.length - bad > bad);
   }
   deliver(id) {
     const { S, X } = this, p = this.p(id);
@@ -208,7 +226,7 @@ export class Game {
     const { S, X } = this, t = this.now();
     delete S.redo;
     X.imps = X.imps.filter(id => has(X.ans, id));
-    S.two = X.imps.length > 1 ? 1 : 0;
+    S.two = (X.own ? Object.keys(X.ans).length >= TWO : X.imps.length > 1) ? 1 : 0;
     S.ph = "talk"; S.y = X.pair.y; S.q = X.pair.a.x; S.a = { ...X.ans }; S.vo = {};
     S.open = t + introTimes(Object.keys(S.a).length).open;
     S.dur = TALK; S.end = S.open + TALK;
@@ -225,6 +243,7 @@ export class Game {
   // Cine ghicește un impostor ia 2 puncte, chiar dacă e și el impostor. Impostorii iau câte un punct de la fiecare om păcălit.
   reveal() {
     const { S, X } = this, gain = {}, k = S.x2 ? 2 : 1;
+    if (X.own) return this.surprise();
     let fooled = 0;
     for (const id of S.in) {
       const v = X.votes[id], hit = !!v && this.bad(v);
@@ -240,6 +259,16 @@ export class Game {
     S.fooled = [fooled, Object.keys(gain).filter(id => !this.bad(id)).length];
     delete S.end; delete S.dur;
     S.open = this.now() + revealTimes(Object.keys(S.a).length, X.imps.length).open;
+    this.change();
+  }
+  // Toți au fost impostori: fiecare ia un punct de la cine nu l-a bănuit
+  surprise() {
+    const { S, X } = this, ids = Object.keys(S.a), voters = S.in.filter(id => this.p(id).on || X.votes[id]);
+    S.gain = {}; S.all = {};
+    ids.forEach(id => { S.gain[id] = voters.filter(v => v !== id && X.votes[v] !== id).length; S.all[id] = this.mine(id).x; this.p(id).s += S.gain[id]; });
+    S.ph = "reveal"; S.imps = []; S.votes = { ...X.votes };
+    delete S.end; delete S.dur;
+    S.open = this.now() + chaosTimes(ids.length).open;
     this.change();
   }
   final() {

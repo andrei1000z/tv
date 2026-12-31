@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ASK, Game, MIN, TALK, TWO, introTimes, revealTimes } from "../src/game.js";
-import { PAIRS, draw, keyOf } from "../src/questions.js";
+import { ASK, Game, MIN, TALK, TWO, chaosTimes, introTimes, revealTimes } from "../src/game.js";
+import { PAIRS, draw, keyOf, several } from "../src/questions.js";
 
 // O masă de probă: televizor cu ceas fals și telefoane care țin minte ce au primit
 function table(names, seed = 1) {
@@ -14,7 +14,7 @@ function table(names, seed = 1) {
   const run = (ms, alive = ids) => { for (let d = 0; d < ms; d += 250) { t += 250; if (d % 3000 === 0) alive.forEach(id => { if (g.p(id)) g.msg({ t: "hi", i: id, n: names[ids.indexOf(id)], v: g.S.v, k: g.S.k }); }); g.tick(); } };
   const q = i => got[ids[i]].filter(m => m.t === "q").pop();
   const reply = i => { const m = q(i); g.msg({ t: "a", i: ids[i], k: m.k, x: m.y === "n" ? Math.min(m.m, 5 + i) : m.y === "o" ? ids[(i + 1) % ids.length] : "răspuns " + i }); };
-  const start = () => g.msg({ t: "go", i: ids[0], ph: "lobby", k: g.S.k });
+  const start = keep => { g.msg({ t: "go", i: ids[0], ph: "lobby", k: g.S.k }); if (!keep) g.X.chaos = 0; };
   return { g, ids, got, states, hi, run, q, reply, start, now: () => t, jump: ms => { t += ms; } };
 }
 const last = a => a[a.length - 1];
@@ -150,6 +150,29 @@ test("doi impostori de la 6 jucători în sus", () => {
     assert.equal(g.X.st[good[0]].sus, 3);
   }
   const m = table(["Ana", "Dan", "Maria", "Radu", "Ioana"]); m.start(); assert.equal(m.g.X.imps.length, 1);
+});
+
+test("runda-surpriză: toți au întrebări diferite, pe TV apare una pe care n-a avut-o nimeni", () => {
+  let seen = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const m = table(["Ana", "Dan", "Maria", "Radu", "Ioana"], seed), { g, ids } = m;
+    m.start(true);
+    if (!g.X.chaos) continue;
+    seen++; assert.ok(g.X.chaos >= 3 && g.X.chaos < 8);
+    g.X.chaos = 1; g.deal();
+    const texts = ids.map((_, i) => m.q(i).x);
+    assert.equal(new Set(texts).size, 5);
+    ids.forEach((_, i) => m.reply(i)); m.run(1000);
+    assert.equal(g.S.ph, "talk"); assert.equal(g.S.two, 0); assert.ok(!texts.includes(g.S.q)); assert.ok(!JSON.stringify(last(m.states)).includes('"all"'));
+    m.run(introTimes(5).open);
+    [1, 0, 0, 0, 1].forEach((v, i) => g.msg({ t: "v", i: ids[i], k: g.S.k, x: ids[v], z: 1 }));
+    m.run(1500);
+    assert.equal(g.S.ph, "reveal"); assert.deepEqual(ids.map(id => g.S.all[id]), texts);
+    assert.deepEqual(ids.map(id => g.S.gain[id]), [1, 2, 4, 4, 4]);
+    m.run(chaosTimes(5).open); g.msg({ t: "go", i: ids[0], ph: "reveal", k: g.S.k }); assert.equal(g.S.r, 2); assert.equal(g.X.imps.length, 1);
+  }
+  assert.ok(seen > 25 && seen < 55, String(seen));
+  for (let n = 4; n <= 13; n++) for (let i = 1; i < 30; i++) { let x = i * 991; const d = several(n, [], () => (x = (x * 16807) % 2147483647) / 2147483647); assert.equal(new Set(d.list.map(q => q.x)).size, n); }
 });
 
 test("doi impostori, dar unul nu răspunde: rămâne unul", () => {

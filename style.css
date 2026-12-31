@@ -69,6 +69,8 @@ svg{display:block}
 .label b{display:inline-block;font-size:2.3rem;line-height:1.2;white-space:nowrap}
 .label small{display:block;font-size:1.65rem;line-height:1.25;min-height:1.25em;opacity:.85}
 [data-scene=final] .label small{font-size:1.8rem;opacity:1}
+[data-scene=chaos] .label small{font-size:1.72rem;line-height:1.2;opacity:1}
+.two[data-scene=chaos] .label small{font-size:1.6rem}
 .badge{position:absolute;left:-1.6rem;top:0;width:3.2rem;height:3.2rem;transition:transform .7s cubic-bezier(.3,.85,.25,1)}
 .badge svg{width:100%;height:100%;padding:.55rem;border-radius:50%;background:var(--felt);box-shadow:0 0 0 .3rem var(--felt);fill:none;stroke:var(--cream);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;transform:scale(0);transition:transform .3s cubic-bezier(.2,.9,.3,1.5)}
 .done .badge svg{transform:none}
@@ -93,14 +95,14 @@ svg{display:block}
 
 #foot{position:absolute;z-index:2;left:6rem;right:6rem;bottom:2.4rem;text-align:center}
 #note{font-size:2rem;line-height:1.3;min-height:1.3em}
-[data-scene=spot] #note{opacity:.75}
+[data-scene=spot] #note,[data-scene=chaos] #note{opacity:.8}
 [data-scene=lobby] #foot{text-align:left}
 #bar{height:.6rem;margin-top:1.1rem;border-radius:1rem;background:var(--deep);overflow:hidden;opacity:0;transition:opacity .4s}
 #bar.on{opacity:1}
 #bar i{display:block;height:100%;border-radius:1rem;background:var(--cream);transform-origin:0 0}
 .low #bar{animation:low .5s infinite alternate}
 @keyframes low{to{opacity:.35}}
-[data-scene=lobby] #bar,[data-scene=spot] #bar,[data-scene=final] #bar{display:none}
+[data-scene=lobby] #bar,[data-scene=spot] #bar,[data-scene=chaos] #bar,[data-scene=final] #bar{display:none}
 #hint{position:absolute;right:6rem;bottom:2.5rem;font-size:1.7rem;opacity:.7;transition:opacity .4s}
 #tv:not([data-scene=lobby]) #hint,.pressed #hint{opacity:0}
 .bit{position:absolute;z-index:0;left:0;top:0;width:3.6rem;height:4.8rem;border-radius:.6rem;background:#1f7a65;color:var(--cream);font:800 2.6rem/4.8rem Parkinsans,sans-serif;text-align:center}

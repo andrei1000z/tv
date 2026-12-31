@@ -1,5 +1,5 @@
 // Ecranul de televizor: masa, cărțile și mersul rundei. Aici rulează și regulile (Game).
-import { Game, MIN, VER, introTimes, revealTimes } from "./game.js";
+import { Game, MIN, VER, chaosTimes, introTimes, revealTimes } from "./game.js";
 import { Net } from "./net.js";
 import { qrcode } from "./qrcode.js";
 import { $, awake, calm, disk, list, make, newId, num, quote, ranked, tab, text, whole } from "./util.js";
@@ -24,7 +24,7 @@ function swap(e, s) {
   if (e._s === s) return;
   const first = e._s === undefined || !e.textContent;
   e._s = s;
-  const put = () => { e.textContent = whole(s); if (e === $("title")) { fitTitle(); if (scene === "table") layout(); } if (s) move(e, [{ opacity: 0, transform: "translateY(1.2rem)" }, { opacity: 1, transform: "none" }], 420); };
+  const put = () => { e.textContent = whole(s); if (e === $("title")) { fitTitle(); if (scene === "table" || scene === "chaos") layout(); } if (s) move(e, [{ opacity: 0, transform: "translateY(1.2rem)" }, { opacity: 1, transform: "none" }], 420); };
   if (first || calm) return put();
   const a = e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130, fill: "forwards" });
   a.onfinish = () => { a.cancel(); if (e._s === s) put(); };
@@ -135,7 +135,8 @@ function rows(ids, top, bottom, max, gap, tail) {
   const size = (cols, lines) => Math.min(max, (room - (cols - 1) * gap) / (cols * cw), ((bottom - top) / lines - tail) / ch);
   const one = size(n, 1), two = size(Math.ceil(n / 2), 2), lines = n > 3 && two > one * 1.08 ? 2 : 1, z = lines === 2 ? two : one;
   const first = lines === 2 ? Math.ceil(n / 2) : n, step = ch * z + tail, y0 = (top + bottom) / 2 - step * lines / 2 + ch * z / 2;
-  const pitch = Math.min(cw * z + Math.max(gap, 3), room / first);
+  const pitch = Math.min(Math.max(cw * z + Math.max(gap, 3), scene === "chaos" ? 18 : 0), room / first);
+  tv.classList.toggle("two", lines === 2);
   ids.forEach((id, i) => {
     const line = i < first ? 0 : 1, cols = line ? n - first : first, c = line ? i - first : i;
     put(seat(id), W / 2 + (c - (cols - 1) / 2) * pitch, y0 + line * step, z, pitch, 1, flat);
@@ -145,7 +146,7 @@ function layout() {
   if (!S) return;
   let ids = S.pl.map(p => p.i);
   if (scene === "lobby") { for (let i = ids.length; i < MIN; i++) ids.push("gol" + i); }
-  else if (scene === "table") ids = S.in;
+  else if (scene === "table" || scene === "chaos") ids = S.in;
   else ids = ranked(S.pl).map(p => p.i);
   for (const [id, s] of seats) if (ids.indexOf(id) < 0) { s.el.remove(); seats.delete(id); }
   ids.forEach(id => { const p = S.pl.find(x => x.i === id), s = seat(id); text(s.name, p ? p.n : ""); mark(s, "off", p && !p.on); });
@@ -154,7 +155,10 @@ function layout() {
     $("intro").style.transform = $("invite").style.transform = `scale(${k})`;
     const z = Math.min(.46, (W - 12) / ids.length / (CW + 3.4)), pitch = Math.max(CW * z + 2.4, Math.min(11, (W - 12) / ids.length));
     ids.forEach((id, i) => put(seat(id), 6 + CW * z / 2 + i * pitch, H - 13.6, z, pitch));
-  } else if (scene === "table") { const h = $("head"); rows(ids, Math.max(16.5, (h.offsetTop + h.offsetHeight) / rem + 1.8), H - 6.5, 1.16, 2.6, 6.4); }
+  } else if (scene === "table" || scene === "chaos") {
+    const h = $("head"), top = Math.max(16.5, (h.offsetTop + h.offsetHeight) / rem + 1.8);
+    if (scene === "table") rows(ids, top, H - 6.5, 1.16, 2.6, 6.4); else rows(ids, top, H - 6, .78, 2.6, ids.length > 6 ? 12.6 : 10.5);
+  }
   else if (scene === "spot") {
     const pitch = Math.min(15, (W - 11) / ids.length), z = Math.min(.5, (pitch - 1.6) / CW);
     ids.forEach((id, i) => put(seat(id), W / 2 + (i - (ids.length - 1) / 2) * pitch, H - 14.4, z, pitch));
@@ -206,9 +210,9 @@ const enter = {
     at(T.question, () => { swap($("kick"), "Întrebarea era"); swap($("title"), S.q); layout(); });
   },
   reveal() {
-    const ids = S.in.filter(id => S.a[id] !== undefined), T = revealTimes(ids.length, S.imps.length);
+    const ids = S.in.filter(id => S.a[id] !== undefined), all = !!S.all, T = all ? chaosTimes(ids.length) : revealTimes(ids.length, S.imps.length);
     elapsed = T.open - (S.wait || 0);
-    if (elapsed >= T.spot) return spotlight(true);
+    if (elapsed >= T.spot) return (all ? chaos : spotlight)(true);
     go("table");
     agree(ids);
     ids.forEach(id => { face(seat(id), "up", show(S.a[id]), true); mark(seat(id), "done"); });
@@ -220,6 +224,11 @@ const enter = {
     }));
     // Ordinea întoarcerii e aceeași la o reîncărcare a paginii
     const good = ids.filter(id => S.imps.indexOf(id) < 0).sort((a, b) => mix(a) - mix(b)), last = good[good.length - 1];
+    if (all) {
+      good.forEach((id, i) => at(T.out[i], now => { face(seat(id), "wrong", "", now); if (!now) play(i < 2 ? "wrong" : "safe"); if (!now && id === last) flood(id); }));
+      at(T.spot, () => chaos(false));
+      return;
+    }
     good.forEach((id, i) => {
       if (i === good.length - 1 && good.length > 1) at(T.out[i] - 1300, now => { [id, ...S.imps].forEach(x => mark(seat(x), "duel", 1)); if (!now) play("hold"); });
       at(T.out[i], now => { const s = seat(id); face(s, "back", "", now); mark(s, "out", 1); if (id === last) [id, ...S.imps].forEach(x => mark(seat(x), "duel")); if (!now) play("safe"); });
@@ -256,7 +265,10 @@ const update = {
     S.in.forEach(id => { const s = seat(id), on = id in S.vo; if (on && !s.el.classList.contains("done")) play("vote"); mark(s, "done", on); });
     text($("note"), S.wait > 0 ? "" : (S.two ? "Doi dintre voi au avut altă întrebare. " : n ? "" : "Cine a avut altă întrebare? ") + (n ? `Discutați și votați pe telefon. Au votat ${n} din ${S.in.length}.` : "Discutați, apoi votați pe telefon."));
   },
-  reveal() { text($("note"), scene !== "spot" ? "" : `Apăsați „${S.r >= S.R ? "Vezi clasamentul" : "Runda următoare"}” pe un telefon`); },
+  reveal() {
+    const next = `Apăsați „${S.r >= S.R ? "Vezi clasamentul" : "Runda următoare"}” pe un telefon`;
+    text($("note"), scene === "spot" ? next : scene === "chaos" ? "Fiecare ia câte un punct de la cine nu l-a bănuit. " + next + "." : "");
+  },
   final() { text($("note"), "Încă un joc? Apăsați pe un telefon."); }
 };
 
@@ -264,7 +276,7 @@ const update = {
 function flood(id) {
   const s = seat(id), e = $("flood"), far = Math.sqrt(W * W + H * H);
   e.style.left = s.x - 5 + "rem"; e.style.top = s.y - 5 + "rem"; e.style.display = "block";
-  timers.push(setTimeout(() => S.imps.forEach(x => mark(seat(x), "bare", 1)), 400));
+  timers.push(setTimeout(() => S.in.forEach(x => mark(seat(x), "bare", seat(x).kind === "wrong")), 400));
   const a = move(e, [{ transform: "scale(0)" }, { transform: `scale(${far / 4.6})` }], 900, "cubic-bezier(.6,0,.35,1)", 380);
   setTimeout(() => { if (S.ph === "reveal") tv.classList.add("hot"); }, calm ? 0 : 800);
   a.onfinish = () => { e.style.display = "none"; };
@@ -306,11 +318,8 @@ function spotlight(now) {
   seats.forEach(s => { mark(s, "out"); mark(s, "done"); mark(s, "duel"); mark(s, "bare"); text(s.sub, ""); if (now) s.fresh = true; });
   go("spot");
   shrink($("who"), [9, 7.6, 6.4, 5.4, 4.6, 3.8], W * .57 - 6.5);
-  S.pl.forEach(p => {
-    const s = seat(p.i), g = S.gain[p.i];
-    face(s, "score", p.s, now);
-    if (g) { text(s.gain, "+" + g); timers.push(setTimeout(() => mark(s, "won", 1), now ? 0 : 1300)); }
-  });
+  S.pl.forEach(p => face(seat(p.i), "score", p.s, now));
+  points(now);
   // Locul din stânga: o carte mare sau două alăturate
   const cw = h[0].wide ? wideW : CW, ch = h[0].wide ? wideH : CH, z = Math.min(1.7, (H - 28.5) / ch, (W * .41 - 5 - (h.length - 1) * 1.6) / (cw * h.length));
   h.forEach((s, i) => {
@@ -319,6 +328,28 @@ function spotlight(now) {
     setTimeout(() => { if (heroes[i] === s) face(s, "up", show(S.a[S.imps[i]]), now); }, now ? 0 : 520 + i * 160);
   });
   ["s1", "who", "s2", "other", "caught"].forEach((k, i) => move($(k), [{ opacity: 0, transform: "translateX(2.4rem)" }, { opacity: 1, transform: "none" }], 520, "", now ? 0 : 160 + i * 150));
+  update.reveal();
+}
+function points(now) {
+  S.pl.forEach(p => {
+    const s = seats.get(p.i), g = S.gain[p.i];
+    if (s && g) { text(s.gain, "+" + g); timers.push(setTimeout(() => mark(s, "won", 1), now ? 0 : 1300)); }
+  });
+}
+// Runda-surpriză: sub fiecare răspuns apare întrebarea pe care a avut-o omul
+function chaos(now) {
+  tv.classList.add("hot");
+  const ids = S.in.filter(id => S.a[id] !== undefined);
+  seats.forEach(s => { mark(s, "out"); mark(s, "done"); mark(s, "duel"); mark(s, "bare"); text(s.sub, ""); if (now) s.fresh = true; });
+  go("chaos");
+  swap($("kick"), "Surpriză!"); swap($("title"), "Toți ați fost impostori!");
+  agree(ids);
+  ids.forEach((id, i) => {
+    const s = seat(id);
+    face(s, "up", show(S.a[id]), now); text(s.sub, S.all[id]);
+    move(s.sub, [{ opacity: 0, transform: "translateY(1rem)" }, { opacity: 1, transform: "none" }], 450, "", now ? 0 : 500 + i * 160);
+  });
+  points(now);
   update.reveal();
 }
 function confetti() {
