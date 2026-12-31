@@ -101,7 +101,7 @@ function render() {
     return go("wait");
   }
   const first = view !== v;
-  document.body.classList.toggle("hotbody", v === "result" && S.imp === me.id);
+  document.body.classList.toggle("hotbody", v === "result" && S.imps.indexOf(me.id) >= 0);
   go(v);
   if (draws[v]) draws[v](p, first);
 }
@@ -142,7 +142,7 @@ const draws = {
   },
   vote() {
     const same = Q && Q.k === S.k && Q.x === S.q;
-    text($("own"), Q && Q.k === S.k ? (same ? "Tu ai avut întrebarea de pe televizor. Găsește omul care n-a avut-o." : `Tu ai avut altă întrebare: ${quote(Q.x)} Nu te da de gol!`) : "");
+    text($("own"), Q && Q.k === S.k ? (same ? "Tu ai avut întrebarea de pe televizor. " + (S.two ? "Doi au avut alta: găsește unul." : "Găsește omul care n-a avut-o.") : `Tu ai avut altă întrebare: ${quote(Q.x)} ` + (S.two ? "Mai e un impostor ca tine. Nu te da de gol!" : "Nu te da de gol!")) : "");
     const rows = S.in.filter(id => S.a[id] !== undefined && id !== me.id);
     draw($("votes"), [S.k, rows, rows.map(nameOf), myVote && myVote.x], () => rows.map(id => {
       const on = myVote && myVote.x === id, b = make("button", on ? "on" : ""), v = make("span", "", show(S.a[id]));
@@ -155,9 +155,9 @@ const draws = {
     text($("votenote"), !myVote ? "Apasă pe un nume." : left ? "Poți schimba până votează toți." : "Gata voturile!");
   },
   result(p) {
-    const imp = S.imp === me.id, g = S.gain[me.id] || 0, v = S.votes[me.id], total = Object.keys(S.gain).length - 1, r = ranked(S.pl).find(x => x.i === me.id);
-    text($("restitle"), imp ? (g === total ? "I-ai păcălit pe toți!" : g ? `Ai păcălit ${g} din ${total}!` : "Te-au prins toți!") : v === S.imp ? "Ai ghicit!" : v ? "Nu e " + nameOf(v) + "!" : "N-ai votat");
-    text($("resnote"), imp ? "Tu ai avut altă întrebare." : "Impostorul e " + nameOf(S.imp) + ".");
+    const bad = id => S.imps.indexOf(id) >= 0, imp = bad(me.id), g = S.gain[me.id] || 0, v = S.votes[me.id], [f, all] = S.fooled, r = ranked(S.pl).find(x => x.i === me.id), pal = S.imps.filter(id => id !== me.id).map(nameOf);
+    text($("restitle"), imp ? (f === all ? (pal.length ? "I-ați păcălit pe toți!" : "I-ai păcălit pe toți!") : f ? `${pal.length ? "Ați" : "Ai"} păcălit ${f} din ${all}!` : pal.length ? "V-au prins toți!" : "Te-au prins toți!") : v && bad(v) ? "Ai ghicit!" : v ? "Nu e " + nameOf(v) + "!" : "N-ai votat");
+    text($("resnote"), !imp ? (pal.length > 1 ? "Impostorii sunt " : "Impostorul e ") + list(pal) + "." : !pal.length ? "Tu ai avut altă întrebare." : v && bad(v) ? `L-ai găsit și pe celălalt impostor: ${pal[0]}.` : `Celălalt impostor: ${pal[0]}.`);
     text($("respts"), g ? "+" + many(g, "punct", "puncte") : "0 puncte");
     text($("resrank"), `Ai ${many(p.s, "punct", "puncte")}, locul ${r.rank}.`);
     const last = S.r >= S.R, few = online().length < MIN;

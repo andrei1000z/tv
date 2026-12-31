@@ -80,7 +80,7 @@ svg{display:block}
 .out .card{opacity:.28}
 .out .label{opacity:.45}
 .hero .face{position:relative}
-.hero .up:before{content:"răspunsul";position:absolute;top:1.3rem;left:0;right:0;font-size:1.25rem;opacity:.65}
+.hero .up:before{content:attr(data-cap);position:absolute;top:1.3rem;left:0;right:0;font-size:1.25rem;opacity:.65}
 .duel .fly{animation:duel .42s infinite alternate ease-in-out}
 @keyframes duel{to{transform:scale(1.05)}}
 

@@ -2,7 +2,8 @@
 // S = ce are voie să vadă toată lumea. X = secretele (cine e impostorul, răspunsurile de până la dezvăluire).
 import { draw } from "./questions.js";
 
-export const MIN = 3, MAX = 12, ROUNDS = [5, 8, 12];
+export const MIN = 3, MAX = 12, TWO = 6, // de la TWO jucători în sus sunt doi impostori
+  ROUNDS = [5, 8, 12];
 export const VER = 4; // se schimbă când starea salvată nu mai seamănă cu cea veche
 export const ASK = 60000, TALK = 120000;
 const GONE = 12000; // atât stă un telefon tăcut până îl considerăm plecat
@@ -12,17 +13,18 @@ export const introTimes = n => {
   const step = Math.min(420, 2600 / n), flips = 700, question = flips + n * step + 1500;
   return { flips, step, question, open: question + 900 };
 };
-// Dezvăluirea: întâi voturile, apoi se întorc pe rând cei nevinovați, la final impostorul
-export const revealTimes = n => {
-  const votes = 700, start = votes + 2600, others = Math.max(1, n - 1), step = Math.min(620, 3000 / others), out = [];
+// Dezvăluirea: întâi voturile, apoi se întorc pe rând cei nevinovați, la final impostorii (k = câți sunt)
+export const revealTimes = (n, k = 1) => {
+  const votes = 700, start = votes + 2600, others = Math.max(1, n - k), step = Math.min(620, 3000 / others), out = [];
   let t = start;
   for (let i = 0; i < others; i++) {
     if (others > 1 && i === others - 1) t += 1300; // ultimii doi: suspans
     out.push(t);
     t += step;
   }
-  const wrong = out[out.length - 1] + 900;
-  return { votes, out, wrong, spot: wrong + 1500, open: wrong + 3000 };
+  const wrong = [out[out.length - 1] + 900], end = wrong[0] + (k - 1) * 900;
+  if (k > 1) wrong.push(end);
+  return { votes, out, wrong, spot: end + 1500, open: end + 3000 };
 };
 
 const plain = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
@@ -35,7 +37,7 @@ export class Game {
     this.publish = publish; this.tell = tell; this.now = now || Date.now; this.rnd = rnd || Math.random;
     const t = this.at = this.now();
     this.S = saved ? saved.S : { v: 0, h: Math.floor(this.rnd() * 1e9).toString(36), ph: "lobby", k: 0, r: 0, R: 8, pl: [] };
-    this.X = saved ? saved.X : { ver: VER, used: used || [], recent: [], seen: {}, ans: {}, votes: {}, count: {}, st: {}, bot: {}, imp: "", pair: null, last: 0, t0: 0 };
+    this.X = saved ? saved.X : { ver: VER, used: used || [], recent: [], seen: {}, ans: {}, votes: {}, count: {}, st: {}, bot: {}, imps: [], pair: null, last: 0, t0: 0 };
     if (saved) this.shift(t - saved.at);
   }
   // Televizorul a dormit: mutăm termenele, ca nimeni să nu piardă timp
@@ -132,7 +134,7 @@ export class Game {
       else { S.r++; this.deal(); }
     } else if (ph === "final") this.lobby();
   }
-  reset() { for (const f of ["in", "done", "q", "y", "a", "vo", "imp", "q2", "votes", "gain", "ti", "x2", "end", "open", "dur", "redo"]) delete this.S[f]; }
+  reset() { for (const f of ["in", "done", "q", "y", "a", "vo", "two", "imps", "fooled", "q2", "votes", "gain", "ti", "x2", "end", "open", "dur", "redo"]) delete this.S[f]; }
   lobby() {
     this.reset();
     this.S.ph = "lobby"; this.S.r = 0;
@@ -147,12 +149,10 @@ export class Game {
     if (S.r === S.R) S.x2 = 1; // ultima rundă: puncte duble
     S.ph = "ask"; S.k++;
     S.in = this.online.map(p => p.i); S.done = [];
-    // Cine a fost deja impostor are șanse mai mici, dar niciodată zero: altfel s-ar ghici din numărătoare
-    const w = S.in.map(id => 1 / Math.pow(4, X.count[id] || 0)), sum = w.reduce((a, b) => a + b, 0);
-    let x = this.rnd() * sum, i = 0;
-    while (i < w.length - 1 && (x -= w[i]) > 0) i++;
-    if (X.imp && redo) X.count[X.imp]--;
-    X.imp = S.in[i]; X.count[X.imp] = (X.count[X.imp] || 0) + 1;
+    if (redo) X.imps.forEach(id => { X.count[id]--; });
+    X.imps = [];
+    for (let k = S.in.length >= TWO ? 2 : 1; k > 0; k--) X.imps.push(this.pick(S.in.filter(id => X.imps.indexOf(id) < 0)));
+    X.imps.forEach(id => { X.count[id] = (X.count[id] || 0) + 1; });
     const d = draw(X.used, X.recent, this.rnd);
     X.used = d.used; X.pair = d.pair; X.recent = [...X.recent, d.pair.y].slice(-2);
     X.ans = {}; X.votes = {}; X.last = X.t0 = t; X.bot = {};
@@ -161,10 +161,25 @@ export class Game {
     this.change();
     S.in.forEach(id => this.deliver(id));
   }
+  // Cine a fost deja impostor are șanse mai mici, dar niciodată zero: altfel s-ar ghici din numărătoare
+  pick(ids) {
+    const w = ids.map(id => 1 / Math.pow(4, this.X.count[id] || 0));
+    let x = this.rnd() * w.reduce((a, b) => a + b, 0), i = 0;
+    while (i < w.length - 1 && (x -= w[i]) > 0) i++;
+    return ids[i];
+  }
+  bad(id) { return this.X.imps.indexOf(id) >= 0; }
+  // Întrebarea primită de fiecare
+  mine(id) { return this.bad(id) ? this.X.pair.b : this.X.pair.a; }
+  // Sunt destule răspunsuri: cel puțin un impostor, iar ceilalți sunt mai mulți
+  enough() {
+    const ids = Object.keys(this.X.ans), bad = ids.filter(id => this.bad(id)).length;
+    return ids.length >= MIN && bad > 0 && ids.length - bad > bad;
+  }
   deliver(id) {
     const { S, X } = this, p = this.p(id);
     if (!S.in || S.in.indexOf(id) < 0 || !X.pair || !p || p.bot) return;
-    this.tell(id, { t: "q", k: S.k, y: X.pair.y, x: (id === X.imp ? X.pair.b : X.pair.a).x, m: X.pair.m });
+    this.tell(id, { t: "q", k: S.k, y: X.pair.y, x: this.mine(id).x, m: X.pair.m });
   }
   check(x) {
     const { y, m } = this.X.pair;
@@ -192,6 +207,8 @@ export class Game {
   talk() {
     const { S, X } = this, t = this.now();
     delete S.redo;
+    X.imps = X.imps.filter(id => has(X.ans, id));
+    S.two = X.imps.length > 1 ? 1 : 0;
     S.ph = "talk"; S.y = X.pair.y; S.q = X.pair.a.x; S.a = { ...X.ans }; S.vo = {};
     S.open = t + introTimes(Object.keys(S.a).length).open;
     S.dur = TALK; S.end = S.open + TALK;
@@ -205,20 +222,24 @@ export class Game {
     S.vo = { ...S.vo, [p.i]: +m.z || 1 };
     this.change();
   }
+  // Cine ghicește un impostor ia 2 puncte, chiar dacă e și el impostor. Impostorii iau câte un punct de la fiecare om păcălit.
   reveal() {
     const { S, X } = this, gain = {}, k = S.x2 ? 2 : 1;
     let fooled = 0;
     for (const id of S.in) {
-      if (id === X.imp || !(this.p(id).on || X.votes[id])) continue;
-      if (X.votes[id] === X.imp) { gain[id] = 2 * k; this.stat(id).hit++; }
-      else { gain[id] = 0; fooled++; if (X.votes[id]) this.stat(id).miss++; }
+      const v = X.votes[id], hit = !!v && this.bad(v);
+      if (!v && !this.p(id).on && !this.bad(id)) continue;
+      gain[id] = hit ? 2 * k : 0;
+      if (hit) this.stat(id).hit++; else if (v) this.stat(id).miss++;
+      if (v && !hit) this.stat(v).sus++;
+      if (!hit && !this.bad(id)) fooled++;
     }
-    for (const id in X.votes) if (X.votes[id] !== X.imp) this.stat(X.votes[id]).sus++;
-    gain[X.imp] = fooled * k; this.stat(X.imp).fool += fooled;
+    X.imps.forEach(id => { gain[id] = (gain[id] || 0) + fooled * k; this.stat(id).fool += fooled; });
     for (const id in gain) this.p(id).s += gain[id];
-    S.ph = "reveal"; S.imp = X.imp; S.q2 = X.pair.b.x; S.votes = { ...X.votes }; S.gain = gain;
+    S.ph = "reveal"; S.imps = [...X.imps]; S.q2 = X.pair.b.x; S.votes = { ...X.votes }; S.gain = gain;
+    S.fooled = [fooled, Object.keys(gain).filter(id => !this.bad(id)).length];
     delete S.end; delete S.dur;
-    S.open = this.now() + revealTimes(Object.keys(S.a).length).open;
+    S.open = this.now() + revealTimes(Object.keys(S.a).length, X.imps.length).open;
     this.change();
   }
   final() {
@@ -262,14 +283,14 @@ export class Game {
     } else X.empty = 0;
     if (S.ph === "ask" || S.ph === "talk") this.playBots(t);
     if (S.ph === "ask") {
-      const got = S.done.length, enough = got >= MIN && X.imp in X.ans, wait = S.in.filter(id => !(id in X.ans) && this.p(id).on);
+      const got = S.done.length, enough = this.enough(), wait = S.in.filter(id => !has(X.ans, id) && this.p(id).on);
       if (!wait.length && got && t - X.last > 650) {
         if (enough) this.talk(); else if (this.online.length >= MIN) this.deal(true);
       } else if (t >= S.end) {
         if (enough) this.talk(); else if (this.online.length >= MIN && got) this.deal(true); else S.end = t + 20000;
       }
     } else if (S.ph === "talk") {
-      const wait = S.in.filter(id => !(id in X.votes) && this.p(id).on);
+      const wait = S.in.filter(id => !has(X.votes, id) && this.p(id).on);
       if (t >= S.end || (t > S.open && !wait.length && t - X.last > 900)) this.reveal();
     }
   }
@@ -280,7 +301,7 @@ export class Game {
       if (!p || t < X.bot[id] || S.in.indexOf(id) < 0) continue;
       delete X.bot[id];
       if (S.ph === "ask") {
-        const side = id === X.imp ? X.pair.b : X.pair.a, y = X.pair.y;
+        const side = this.mine(id), y = X.pair.y;
         let x = y === "o" ? any(S.in) : y === "c" ? any(side.w) : side.r[0] + Math.round(this.rnd() * (side.r[1] - side.r[0]));
         if (y === "n" && side.r[1] >= 300) x = Math.max(side.r[0], Math.round(x / (x > 1000 ? 500 : 50)) * (x > 1000 ? 500 : 50));
         this.answer(p, { k: S.k, x });

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ASK, Game, MIN, TALK, introTimes, revealTimes } from "../src/game.js";
+import { ASK, Game, MIN, TALK, TWO, introTimes, revealTimes } from "../src/game.js";
 import { PAIRS, draw, keyOf } from "../src/questions.js";
 
 // O masă de probă: televizor cu ceas fals și telefoane care țin minte ce au primit
@@ -26,7 +26,7 @@ test("un joc întreg, până la clasament", () => {
     m.start();
     for (let r = 1; r <= 5; r++) {
       assert.equal(g.S.ph, "ask"); assert.equal(g.S.r, r);
-      const texts = ids.map((_, i) => m.q(i).x), imp = ids.indexOf(g.X.imp), others = texts.filter((_, i) => i !== imp);
+      const texts = ids.map((_, i) => m.q(i).x), imp = ids.indexOf(g.X.imps[0]), others = texts.filter((_, i) => i !== imp);
       assert.equal(new Set(others).size, 1); assert.notEqual(texts[imp], others[0]);
       ids.forEach((_, i) => m.reply(i));
       m.run(1000);
@@ -35,7 +35,7 @@ test("un joc întreg, până la clasament", () => {
       const before = g.S.pl.map(p => p.s);
       ids.forEach((id, i) => g.msg({ t: "v", i: id, k: g.S.k, x: i === imp ? ids[(imp + 1) % 4] : i === (imp + 1) % 4 ? ids[(imp + 2) % 4] : ids[imp], z: 1 }));
       m.run(1500);
-      assert.equal(g.S.ph, "reveal"); assert.equal(g.S.imp, ids[imp]);
+      assert.equal(g.S.ph, "reveal"); assert.deepEqual(g.S.imps, [ids[imp]]);
       assert.equal(!!g.S.x2, r === 5);
       g.S.pl.forEach((p, i) => assert.equal(p.s - before[i], (r === 5 ? 2 : 1) * (i === imp ? 1 : i === (imp + 1) % 4 ? 0 : 2)));
       g.msg({ t: "go", i: ids[2], ph: "reveal", k: g.S.k });
@@ -56,10 +56,10 @@ test("nimic secret nu pleacă spre toată lumea înainte de vreme", () => {
   const m = table(["Ana", "Dan", "Maria"]), { g, ids } = m;
   m.start(); ids.forEach((_, i) => m.reply(i));
   const ask = JSON.stringify(last(m.states));
-  assert.ok(!ask.includes(g.X.pair.a.x) && !ask.includes(g.X.pair.b.x) && !/"(imp|a|q|q2)"/.test(ask));
+  assert.ok(!ask.includes(g.X.pair.a.x) && !ask.includes(g.X.pair.b.x) && !/"(imps|two|a|q|q2)"/.test(ask));
   m.run(1000);
   const talk = JSON.stringify(last(m.states));
-  assert.ok(talk.includes(JSON.stringify(g.X.pair.a.x)) && !talk.includes(JSON.stringify(g.X.pair.b.x)) && !talk.includes('"imp"') && !talk.includes('"votes"'));
+  assert.ok(talk.includes(JSON.stringify(g.X.pair.a.x)) && !talk.includes(JSON.stringify(g.X.pair.b.x)) && !talk.includes('"imps"') && !talk.includes('"votes"'));
 });
 
 test("sub trei jucători nu pornește; roboții completează masa", () => {
@@ -87,7 +87,7 @@ test("cine nu răspunde nu blochează masa", () => {
   for (let seed = 1; seed < 30; seed++) {
     const m = table(["Ana", "Dan", "Maria", "Radu"], seed), { g, ids } = m;
     m.start();
-    const k = g.S.k, imp = ids.indexOf(g.X.imp), lazy = (imp + 1) % 4;
+    const k = g.S.k, imp = ids.indexOf(g.X.imps[0]), lazy = (imp + 1) % 4;
     ids.forEach((_, i) => { if (i !== lazy) m.reply(i); });
     m.run(ASK + 500);
     assert.equal(g.S.ph, "talk"); assert.equal(g.S.k, k); assert.equal(g.S.a[ids[lazy]], undefined);
@@ -100,7 +100,7 @@ test("cine nu răspunde nu blochează masa", () => {
 test("impostorul n-a răspuns: se dă altă întrebare, aceeași rundă", () => {
   const m = table(["Ana", "Dan", "Maria", "Radu"], 5), { g, ids } = m;
   m.start();
-  const k = g.S.k, imp = ids.indexOf(g.X.imp);
+  const k = g.S.k, imp = ids.indexOf(g.X.imps[0]);
   ids.forEach((_, i) => { if (i !== imp) m.reply(i); });
   m.run(ASK + 500);
   assert.equal(g.S.ph, "ask"); assert.equal(g.S.k, k + 1); assert.equal(g.S.r, 1); assert.equal(g.S.redo, 1);
@@ -128,6 +128,36 @@ test("telefonul pierdut revine de pe alt browser cu punctele lui", () => {
   g.msg({ t: "hi", i: "altbrowser", n: "dan", v: 0, k: 0 });
   assert.equal(g.p("altbrowser").s, 7); assert.equal(g.S.pl.length, 4); assert.ok("altbrowser" in g.S.a);
   assert.equal(last(m.got.altbrowser).t, "q");
+});
+
+test("doi impostori de la 6 jucători în sus", () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const m = table(["Ana", "Dan", "Maria", "Radu", "Ioana", "Vlad"], seed), { g, ids } = m;
+    assert.equal(ids.length, TWO);
+    m.start();
+    const imps = [...g.X.imps]; assert.equal(new Set(imps).size, 2);
+    const texts = ids.map((_, i) => m.q(i).x), odd = ids.filter((id, i) => texts[i] === g.X.pair.b.x);
+    assert.deepEqual(odd.sort(), [...imps].sort()); assert.equal(new Set(texts).size, 2);
+    ids.forEach((_, i) => m.reply(i)); m.run(1000);
+    assert.equal(g.S.ph, "talk"); assert.equal(g.S.two, 1); assert.ok(!JSON.stringify(last(m.states)).includes('"imps"'));
+    m.run(introTimes(6).open);
+    // primul impostor îl ghicește pe al doilea; doi oameni ghicesc, doi greșesc
+    const good = ids.filter(id => !imps.includes(id)), v = (i, x) => g.msg({ t: "v", i, k: g.S.k, x, z: 1 });
+    v(imps[0], imps[1]); v(imps[1], good[0]); v(good[0], imps[0]); v(good[1], imps[1]); v(good[2], good[0]); v(good[3], good[0]);
+    m.run(1500);
+    assert.equal(g.S.ph, "reveal"); assert.deepEqual(g.S.fooled, [2, 4]);
+    assert.deepEqual([...imps, ...good].map(id => g.S.gain[id]), [4, 2, 2, 2, 0, 0]);
+    assert.equal(g.X.st[good[0]].sus, 3);
+  }
+  const m = table(["Ana", "Dan", "Maria", "Radu", "Ioana"]); m.start(); assert.equal(m.g.X.imps.length, 1);
+});
+
+test("doi impostori, dar unul nu răspunde: rămâne unul", () => {
+  const m = table(["Ana", "Dan", "Maria", "Radu", "Ioana", "Vlad"], 8), { g, ids } = m;
+  m.start(); const [a, b] = g.X.imps, k = g.S.k;
+  ids.forEach((id, i) => { if (id !== b) m.reply(i); });
+  m.run(ASK + 500);
+  assert.equal(g.S.ph, "talk"); assert.equal(g.S.k, k); assert.equal(g.S.two, 0); assert.deepEqual(g.X.imps, [a]);
 });
 
 test("dacă pleacă toată masa, pot începe alții", () => {
@@ -168,7 +198,7 @@ test("impostorul se schimbă des, dar nu e niciodată previzibil", () => {
     const m = table(["Ana", "Dan", "Maria", "Radu"], seed * 77), { g, ids } = m;
     m.start(); before = "";
     for (let r = 1; r < 8; r++) {
-      count[g.X.imp] = (count[g.X.imp] || 0) + 1; if (g.X.imp === before) twice++; before = g.X.imp;
+      const im = g.X.imps[0]; count[im] = (count[im] || 0) + 1; if (im === before) twice++; before = im;
       ids.forEach((_, i) => m.reply(i)); m.run(1000); m.run(introTimes(4).open);
       ids.forEach((id, i) => g.msg({ t: "v", i: id, k: g.S.k, x: ids[(i + 1) % 4], z: 1 })); m.run(1500); m.run(revealTimes(4).open);
       g.msg({ t: "go", i: ids[0], ph: "reveal", k: g.S.k });
