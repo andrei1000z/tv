@@ -2,7 +2,7 @@
 import { Game, MIN, introTimes, revealTimes } from "./game.js";
 import { Net } from "./net.js";
 import { qrcode } from "./qrcode.js";
-import { $, awake, calm, disk, list, make, many, newId, num, quote, ranked, tab, text } from "./util.js";
+import { $, awake, calm, disk, list, make, many, newId, num, quote, ranked, tab, text, whole } from "./util.js";
 import { play, unlock } from "./sound.js";
 
 const root = document.documentElement, tv = $("tv");
@@ -24,7 +24,7 @@ function swap(e, s) {
   if (e._s === s) return;
   const first = e._s === undefined || !e.textContent;
   e._s = s;
-  const put = () => { e.textContent = s; if (e === $("title")) { fitTitle(); if (scene === "table") layout(); } if (s) move(e, [{ opacity: 0, transform: "translateY(1.2rem)" }, { opacity: 1, transform: "none" }], 420); };
+  const put = () => { e.textContent = whole(s); if (e === $("title")) { fitTitle(); if (scene === "table") layout(); } if (s) move(e, [{ opacity: 0, transform: "translateY(1.2rem)" }, { opacity: 1, transform: "none" }], 420); };
   if (first || calm) return put();
   const a = e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130, fill: "forwards" });
   a.onfinish = () => { a.cancel(); if (e._s === s) put(); };
@@ -55,7 +55,7 @@ function seat(id) {
 }
 function paint(s, kind, str) {
   s.face.className = "face " + kind;
-  s.span.textContent = kind === "back" ? "?" : kind === "wrong" ? "¿" : str;
+  s.span.textContent = kind === "back" ? "?" : kind === "wrong" ? "¿" : whole(str);
   s.span.style.cssText = "";
   if (kind === "up" || kind === "score") fit(s, str);
 }
@@ -78,7 +78,7 @@ function agree(ids) {
   common = 0;
   s.wide = wide();
   s.el.classList.toggle("wide", s.wide);
-  ids.forEach(id => { s.span.style.cssText = ""; s.span.textContent = show(S.a[id]); most = Math.max(most, fit(s)); });
+  ids.forEach(id => { s.span.style.cssText = ""; s.span.textContent = whole(show(S.a[id])); most = Math.max(most, fit(s)); });
   s.face.className = was.cls; s.span.textContent = was.str; s.span.style.cssText = was.css;
   common = most;
 }
