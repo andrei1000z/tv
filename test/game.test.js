@@ -45,6 +45,7 @@ test("un joc întreg, până la clasament", () => {
       g.msg({ t: "go", i: ids[3], ph: "reveal", k: g.S.k - 1 });
     }
     assert.equal(g.S.ph, "final");
+    assert.deepEqual(Object.keys(g.S.ti).sort(), [...ids].sort()); assert.equal(new Set(Object.values(g.S.ti)).size, 4);
     assert.equal(g.S.pl.reduce((n, p) => n + p.s, 0), 6 * 5);
     g.msg({ t: "go", i: ids[0], ph: "final", k: g.S.k });
     assert.equal(g.S.ph, "lobby"); assert.ok(g.S.pl.every(p => p.s === 0));

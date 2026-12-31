@@ -1,8 +1,8 @@
 // Ecranul de televizor: masa, cărțile și mersul rundei. Aici rulează și regulile (Game).
-import { Game, MIN, introTimes, revealTimes } from "./game.js";
+import { Game, MIN, VER, introTimes, revealTimes } from "./game.js";
 import { Net } from "./net.js";
 import { qrcode } from "./qrcode.js";
-import { $, awake, calm, disk, list, make, many, newId, num, quote, ranked, tab, text, whole } from "./util.js";
+import { $, awake, calm, disk, list, make, newId, num, quote, ranked, tab, text, whole } from "./util.js";
 import { play, unlock } from "./sound.js";
 
 const root = document.documentElement, tv = $("tv");
@@ -123,8 +123,11 @@ function put(s, x, y, z, room, order, flat) {
   s.el.style.zIndex = order || 1;
   s.card.style.transform = s.slot.style.transform = `scale(${z})`;
   s.badge.style.transform = s.gain.style.transform = `translate(${w - 1.1}rem,${-h - .9}rem)`;
-  const base = scene === "spot" || scene === "lobby" ? .82 : 1, long = s.name.offsetWidth / rem || 1;
-  s.label.style.transform = `translateY(${h + (scene === "lobby" ? .7 : 1.1)}rem) scale(${Math.min(base, (room - .8) / long)})`;
+  // Eticheta are lățimea locului; doar numele prea lungi se micșorează
+  const base = scene === "spot" || scene === "lobby" ? .82 : scene === "final" && z < .5 ? .8 : 1, own = (room - .7) / base, long = s.name.offsetWidth / rem || 1;
+  s.label.style.width = own + "rem"; s.label.style.left = -own / 2 + "rem";
+  s.label.style.transform = `translateY(${h + (scene === "lobby" ? .7 : 1.1)}rem) scale(${base})`;
+  s.name.style.transform = long > own ? `translateX(${(own - long) / 2}rem) scale(${own / long})` : "";
   if (s.fresh) { void s.el.offsetWidth; s.el.classList.remove("still"); s.fresh = false; }
 }
 function rows(ids, top, bottom, max, gap, tail) {
@@ -157,10 +160,10 @@ function layout() {
     ids.forEach((id, i) => put(seat(id), W / 2 + (i - (ids.length - 1) / 2) * pitch, H - 14.4, z, pitch));
   } else {
     // Podiumul: primul la mijloc, toți cu baza pe aceeași linie; la egalitate, cărți egale
-    const top = ranked(S.pl).slice(0, 3), rest = ids.slice(3), base = rest.length ? H - 24.5 : H - 13, big = Math.min(1.4, (base - 15.5) / CH);
-    top.forEach((p, i) => { const k = [1, .8, .66][p.rank - 1] * big; put(seat(p.i), W / 2 + [0, -1, 1][i] * (CW * big + 3.4), base - CH * k / 2, k, CW * big + 3, 3 - i); });
-    const pitch = Math.min(12, (W - 12) / Math.max(1, rest.length));
-    rest.forEach((id, i) => put(seat(id), W / 2 + (i - (rest.length - 1) / 2) * pitch, H - 14, Math.min(.4, (pitch - 1.6) / CW), pitch));
+    const top = ranked(S.pl).slice(0, 3), rest = ids.slice(3), base = rest.length ? H - 28 : H - 14, big = Math.min(1.35, (base - 15) / CH);
+    top.forEach((p, i) => { const k = [1, .8, .66][p.rank - 1] * big; put(seat(p.i), W / 2 + [0, -1, 1][i] * (CW * big + 5), base - CH * k / 2, k, CW * big + 4.4, 3 - i); });
+    const pitch = Math.min(17, (W - 10) / Math.max(1, rest.length));
+    rest.forEach((id, i) => put(seat(id), W / 2 + (i - (rest.length - 1) / 2) * pitch, H - 15.8, Math.min(.38, (pitch - 1.6) / CW), pitch));
   }
 }
 function size() {
@@ -231,7 +234,7 @@ const enter = {
     swap($("kick"), "Clasament final");
     swap($("title"), !win.length ? "Gata jocul!" : win.length > 1 ? "Egalitate: " + list(win.map(p => p.n)) + "!" : "Câștigă " + win[0].n + "!");
     go("final");
-    r.forEach(p => face(seat(p.i), "score", p.s));
+    r.forEach((p, i) => { const s = seat(p.i); face(s, "score", p.s); text(s.sub, S.ti && S.ti[p.i] || ""); move(s.sub, [{ opacity: 0, transform: "translateY(.8rem)" }, { opacity: 1, transform: "none" }], 450, "", 900 + i * 220); });
     play("win"); confetti();
   }
 };
@@ -254,12 +257,7 @@ const update = {
     text($("note"), S.wait > 0 ? "" : n ? `Discutați și votați pe telefon. Au votat ${n} din ${S.in.length}.` : "Cine a avut altă întrebare? Discutați, apoi votați pe telefon.");
   },
   reveal() { text($("note"), scene !== "spot" ? "" : `Apăsați „${S.r >= S.R ? "Vezi clasamentul" : "Runda următoare"}” pe un telefon`); },
-  final() {
-    const { fool, hit } = S.best || {}, out = [];
-    if (fool) out.push(`${nameOf(fool.i)} a păcălit cei mai mulți oameni: ${fool.n}`);
-    if (hit) out.push(`${nameOf(hit.i)} a ghicit cel mai des: de ${many(hit.n, "", "ori")}`);
-    text($("note"), out.join("   ·   "));
-  }
+  final() { text($("note"), "Încă un joc? Apăsați pe un telefon."); }
 };
 
 // Culoarea impostorului inundă ecranul, pornind din cartea lui
@@ -397,7 +395,7 @@ export function startTv(isTv) {
   const busy = live && live.id !== me && Date.now() - live.at < 2600;
   if (old && live) old.at = Math.max(old.at, live.at); // până când a fost aprins, nu până la ultima schimbare
   // o masă salvată de altă versiune a jocului nu se potrivește: începe una nouă
-  open(old && old.S && old.X && old.X.hit && !busy && Date.now() - old.at < 3 * 3600e3 ? old : null);
+  open(old && old.S && old.X && old.X.ver === VER && !busy && Date.now() - old.at < 3 * 3600e3 ? old : null);
   disk.set("tvlive", { id: me, at: Date.now() });
   let n = 0, said = 0;
   setInterval(() => {

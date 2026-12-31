@@ -169,6 +169,7 @@ const draws = {
     text($("finpts"), String(p.s));
     text($("fintitle"), m.rank === 1 ? (first > 1 ? "Egalitate pe primul loc!" : "Ai câștigat!") : "Locul " + m.rank);
     text($("finnote"), `Ai strâns ${many(p.s, "punct", "puncte")} în ${many(S.r, "rundă", "runde")}.`);
+    text($("mytitle"), S.ti && S.ti[me.id] || "");
     $("again").disabled = pressed === "final";
   }
 };
