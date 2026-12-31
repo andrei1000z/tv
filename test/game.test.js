@@ -36,7 +36,8 @@ test("un joc întreg, până la clasament", () => {
       ids.forEach((id, i) => g.msg({ t: "v", i: id, k: g.S.k, x: i === imp ? ids[(imp + 1) % 4] : i === (imp + 1) % 4 ? ids[(imp + 2) % 4] : ids[imp], z: 1 }));
       m.run(1500);
       assert.equal(g.S.ph, "reveal"); assert.equal(g.S.imp, ids[imp]);
-      g.S.pl.forEach((p, i) => assert.equal(p.s - before[i], i === imp ? 1 : i === (imp + 1) % 4 ? 0 : 2));
+      assert.equal(!!g.S.x2, r === 5);
+      g.S.pl.forEach((p, i) => assert.equal(p.s - before[i], (r === 5 ? 2 : 1) * (i === imp ? 1 : i === (imp + 1) % 4 ? 0 : 2)));
       g.msg({ t: "go", i: ids[2], ph: "reveal", k: g.S.k });
       assert.equal(g.S.ph, "reveal", "nu se poate sări peste dezvăluire");
       m.run(revealTimes(4).open);
@@ -44,7 +45,7 @@ test("un joc întreg, până la clasament", () => {
       g.msg({ t: "go", i: ids[3], ph: "reveal", k: g.S.k - 1 });
     }
     assert.equal(g.S.ph, "final");
-    assert.equal(g.S.pl.reduce((n, p) => n + p.s, 0), 5 * 5);
+    assert.equal(g.S.pl.reduce((n, p) => n + p.s, 0), 6 * 5);
     g.msg({ t: "go", i: ids[0], ph: "final", k: g.S.k });
     assert.equal(g.S.ph, "lobby"); assert.ok(g.S.pl.every(p => p.s === 0));
   }

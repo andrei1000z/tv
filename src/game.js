@@ -130,7 +130,7 @@ export class Game {
       else { S.r++; this.deal(); }
     } else if (ph === "final") this.lobby();
   }
-  reset() { for (const f of ["in", "done", "q", "y", "a", "vo", "imp", "q2", "votes", "gain", "best", "end", "open", "dur", "redo"]) delete this.S[f]; }
+  reset() { for (const f of ["in", "done", "q", "y", "a", "vo", "imp", "q2", "votes", "gain", "best", "x2", "end", "open", "dur", "redo"]) delete this.S[f]; }
   lobby() {
     this.reset();
     this.S.ph = "lobby"; this.S.r = 0;
@@ -142,6 +142,7 @@ export class Game {
     const { S, X } = this, t = this.now();
     this.reset();
     if (redo) S.redo = 1;
+    if (S.r === S.R) S.x2 = 1; // ultima rundă: puncte duble
     S.ph = "ask"; S.k++;
     S.in = this.online.map(p => p.i); S.done = [];
     // Cine a fost deja impostor are șanse mai mici, dar niciodată zero: altfel s-ar ghici din numărătoare
@@ -202,14 +203,14 @@ export class Game {
     this.change();
   }
   reveal() {
-    const { S, X } = this, gain = {};
+    const { S, X } = this, gain = {}, k = S.x2 ? 2 : 1;
     let fooled = 0;
     for (const id of S.in) {
       if (id === X.imp || !(this.p(id).on || X.votes[id])) continue;
-      if (X.votes[id] === X.imp) { gain[id] = 2; X.hit[id] = (X.hit[id] || 0) + 1; }
+      if (X.votes[id] === X.imp) { gain[id] = 2 * k; X.hit[id] = (X.hit[id] || 0) + 1; }
       else { gain[id] = 0; fooled++; }
     }
-    gain[X.imp] = fooled; X.fool[X.imp] = (X.fool[X.imp] || 0) + fooled;
+    gain[X.imp] = fooled * k; X.fool[X.imp] = (X.fool[X.imp] || 0) + fooled;
     for (const id in gain) this.p(id).s += gain[id];
     S.ph = "reveal"; S.imp = X.imp; S.q2 = X.pair.b.x; S.votes = { ...X.votes }; S.gain = gain;
     delete S.end; delete S.dur;

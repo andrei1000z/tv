@@ -175,6 +175,7 @@ function size() {
 function go(name) { scene = name; tv.dataset.scene = name; layout(); }
 
 // ---------- scenele ----------
+const round = () => S.x2 ? "Ultima rundă, cu puncte duble" : `Runda ${S.r} din ${S.R}`;
 const enter = {
   lobby() {
     dry(); hero(null);
@@ -185,7 +186,7 @@ const enter = {
   ask() {
     dry(); hero(null);
     seats.forEach(s => { mark(s, "out"); mark(s, "done"); mark(s, "duel"); mark(s, "won"); text(s.sub, ""); if (S.done.indexOf(s.id) < 0) face(s, "none"); });
-    swap($("kick"), `Runda ${S.r} din ${S.R}`);
+    swap($("kick"), round());
     swap($("title"), S.redo ? "Altă întrebare, uitați-vă pe telefon" : "Răspundeți pe telefon");
     go("table");
     play("ask");
@@ -194,7 +195,7 @@ const enter = {
     hero(null);
     const ids = Object.keys(S.a), T = introTimes(ids.length);
     elapsed = T.open - (S.wait || 0);
-    swap($("kick"), `Runda ${S.r} din ${S.R}`); swap($("title"), "Răspunsurile voastre");
+    swap($("kick"), round()); swap($("title"), "Răspunsurile voastre");
     go("table");
     agree(ids);
     S.in.forEach(id => face(seat(id), S.a[id] === undefined ? "none" : "back", "", true));
@@ -298,7 +299,7 @@ function spotlight(now) {
   $("who").style.fontSize = nameOf(S.imp).length > 9 ? "7rem" : "9rem";
   text($("other"), quote(S.q2));
   const hits = S.in.filter(id => S.votes[id] === S.imp).map(nameOf);
-  text($("caught"), hits.length ? (hits.length === 1 ? "A ghicit " : "Au ghicit ") + list(hits) + "." : "N-a ghicit nimeni!");
+  text($("caught"), (hits.length ? (hits.length === 1 ? "A ghicit " : "Au ghicit ") + list(hits) + "." : "N-a ghicit nimeni!") + (S.x2 ? " Puncte duble!" : ""));
   seats.forEach(s => { mark(s, "out"); mark(s, "done"); mark(s, "duel"); mark(s, "bare"); text(s.sub, ""); if (now) s.fresh = true; });
   go("spot");
   S.pl.forEach(p => {

@@ -94,7 +94,7 @@ function render() {
   // Televizorul are deja răspunsul meu de dinainte de reîncărcare
   if (S.ph === "ask" && !mine && S.done.indexOf(me.id) >= 0) mine = { k: S.k, x: null, old: true };
   const v = which(), p = player(me.id), playing = S.ph !== "lobby" && S.ph !== "final";
-  text($("pround"), playing ? `Runda ${S.r} din ${S.R}` : "");
+  text($("pround"), !playing ? "" : S.x2 ? "Ultima rundă, puncte duble" : `Runda ${S.r} din ${S.R}`);
   text($("pscore"), playing && p ? many(p.s, "punct", "puncte") : "");
   if (v === "late") {
     text($("waittitle"), "Intri de la runda următoare"); text($("waitnote"), "Până atunci, uită-te la televizor."); $("waitback").hidden = true;
