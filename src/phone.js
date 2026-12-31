@@ -1,5 +1,5 @@
 // Ecranul de telefon. Arată starea primită de la televizor și trimite înapoi răspunsul, votul și butonul „mai departe”.
-import { MIN, ROUNDS } from "./game.js";
+import { MIN, ROUNDS, revealTimes } from "./game.js";
 import { Net } from "./net.js";
 import { pad } from "./sketch.js";
 import { $, awake, calm, disk, list, make, many, newId, num, quote, ranked, tab, text } from "./util.js";
@@ -27,7 +27,8 @@ function go(name) {
 
 // ---------- intrarea ----------
 function home(note) {
-  document.body.classList.remove("hotbody");
+  document.body.classList.remove("hotbody"); document.body.classList.remove("night");
+  pulse.forEach(clearTimeout);
   if (net) net.close();
   net = null; S = Q = null; room = "";
   tab.del("room");
@@ -77,8 +78,20 @@ function state(N) {
   const fresh = !S || S.ph !== N.ph || S.k !== N.k;
   S = N;
   endAt = N.ph === "ask" && N.left ? Date.now() + N.left : 0;
-  if (fresh) { pressed = ""; openAt = N.wait ? Date.now() + N.wait : 0; if (N.ph === "ask") buzz(60); }
+  if (fresh) { pressed = ""; openAt = N.wait ? Date.now() + N.wait : 0; if (N.ph === "ask") buzz(60); suspense(); }
   render();
+}
+
+// La dezvăluire se întunecă și telefoanele și bat în mână odată cu inima de pe televizor (vibrează doar cele cu Android)
+let pulse = [];
+function suspense() {
+  pulse.forEach(clearTimeout); pulse = [];
+  if (S.ph !== "reveal" || !S.wait || S.in.indexOf(me.id) < 0) return;
+  const T = revealTimes(Object.keys(S.a).length, S.all ? (S.two ? 2 : 1) : S.imps.length, !!S.all), start = S.wait - T.open;
+  const at = (ms, fn) => { if (start + ms > -300) pulse.push(setTimeout(fn, start + ms)); };
+  if (start + T.dark <= 0) document.body.classList.add("night"); else at(T.dark, () => document.body.classList.add("night"));
+  T.beats.forEach(ms => at(ms, () => buzz([45, 145, 30])));
+  [...T.wrong, ...T.back.slice(0, 1)].forEach(ms => at(ms, () => buzz(170)));
 }
 
 // ---------- ecranele ----------
@@ -97,12 +110,14 @@ function render() {
   if (S.ph === "ask" && !mine && S.done.indexOf(me.id) >= 0) mine = { k: S.k, x: null, old: true };
   const v = which(), p = player(me.id), playing = S.ph !== "lobby" && S.ph !== "final";
   text($("pround"), !playing ? "" : S.x2 ? "Ultima rundă, puncte duble" : `Runda ${S.r} din ${S.R}`);
-  text($("pscore"), playing && p ? many(p.s, "punct", "puncte") : "");
+  // cât ține dezvăluirea, scorul de sus rămâne cel vechi, ca să nu strice surpriza
+  text($("pscore"), playing && p ? many(p.s - (v === "look" && S.gain && S.gain[me.id] || 0), "punct", "puncte") : "");
   if (v === "late") {
     text($("waittitle"), "Intri de la runda următoare"); text($("waitnote"), "Până atunci, uită-te la televizor."); $("waitback").hidden = true;
     return go("wait");
   }
   const first = view !== v;
+  if (v !== "look") document.body.classList.remove("night");
   document.body.classList.toggle("hotbody", v === "result" && (S.imps.indexOf(me.id) >= 0 || !!S.all));
   go(v);
   if (draws[v]) draws[v](p, first);

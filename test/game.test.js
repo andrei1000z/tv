@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ASK, DRAW, Game, MIN, TALK, TWO, chaosTimes, introTimes, revealTimes } from "../src/game.js";
+import { ASK, DRAW, Game, MIN, TALK, TWO, introTimes, revealTimes } from "../src/game.js";
 import { PAIRS, draw, keyOf, nextKind, several } from "../src/questions.js";
 import { doodle, isSketch } from "../src/sketch.js";
 
@@ -170,7 +170,7 @@ test("runda-surpriză: toți au întrebări diferite, pe TV apare una pe care n-
     m.run(1500);
     assert.equal(g.S.ph, "reveal"); assert.deepEqual(ids.map(id => g.S.all[id]), texts);
     assert.deepEqual(ids.map(id => g.S.gain[id]), [1, 2, 4, 4, 4]);
-    m.run(chaosTimes(5).open); g.msg({ t: "go", i: ids[0], ph: "reveal", k: g.S.k }); assert.equal(g.S.r, 2); assert.equal(g.X.imps.length, 1);
+    m.run(revealTimes(5, 1, true).open); g.msg({ t: "go", i: ids[0], ph: "reveal", k: g.S.k }); assert.equal(g.S.r, 2); assert.equal(g.X.imps.length, 1);
   }
   assert.ok(seen > 25 && seen < 55, String(seen));
   for (let n = 4; n <= 13; n++) for (let i = 1; i < 30; i++) { let x = i * 991; const d = several(n, [], () => (x = (x * 16807) % 2147483647) / 2147483647); assert.equal(new Set(d.list.map(q => q.x)).size, n); }
@@ -273,4 +273,15 @@ test("runda cu desen: desenele rămân pe televizor, telefoanele primesc doar nu
     assert.ok(JSON.stringify(last(m.states)).length < 1500);
   }
   assert.ok(done > 30);
+});
+
+test("dezvăluirea: ordinea e bună și nu ține prea mult", () => {
+  for (let n = 3; n <= 12; n++) for (const k of n >= TWO ? [1, 2] : [1]) for (const all of [false, true]) {
+    const T = revealTimes(n, k, all), line = [T.votes, T.dark, ...T.out, T.duel, ...T.beats.slice(0, 6), T.wrong[0], ...T.beats.slice(6), ...T.wrong.slice(1), ...T.back, T.spot, T.open];
+    assert.deepEqual(line, [...line].sort((a, b) => a - b)); assert.equal(new Set(line).size, line.length);
+    assert.equal(T.out.length + 1 + k, n); assert.equal(T.back.length, all ? n - k : 0);
+    assert.ok(T.open < (all ? 24000 : 18500), `${n} jucători, ${k} impostori: ${T.open}`);
+    // runda-surpriză nu se poate deosebi de una obișnuită până la primul impostor
+    const N = revealTimes(n, k); assert.deepEqual([T.dark, T.out, T.duel, T.beats, T.wrong], [N.dark, N.out, N.duel, N.beats, N.wrong]);
+  }
 });

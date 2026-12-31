@@ -1,5 +1,5 @@
 // Ecranul de televizor: masa, cărțile și mersul rundei. Aici rulează și regulile (Game).
-import { Game, MIN, VER, chaosTimes, introTimes, revealTimes } from "./game.js";
+import { Game, MIN, VER, introTimes, revealTimes } from "./game.js";
 import { Net } from "./net.js";
 import { qrcode } from "./qrcode.js";
 import { $, awake, calm, disk, list, make, newId, num, quote, ranked, tab, text, whole } from "./util.js";
@@ -12,6 +12,7 @@ const wideW = 21, wideH = 15;           // la cuvinte și nume, cartea stă culc
 let rem = 16, W = 120, H = 67.5;
 let game, net, code = "", S = null, scene = "lobby", key = "", timers = [], elapsed = 0, lastBeat = Date.now(), endAt = 0, downSince = 0;
 const seats = new Map();
+let stage = null; // cărțile rămase în lumină la dezvăluire
 
 // ---------- cronologia unei scene ----------
 const clear = () => { timers.forEach(clearTimeout); timers = []; };
@@ -120,6 +121,7 @@ function face(s, kind, str, instant) {
   };
 }
 const mark = (s, cls, on) => s.el.classList.toggle(cls, !!on);
+const tidy = s => { ["out", "done", "dim", "hush", "won"].forEach(c => mark(s, c)); text(s.sub, ""); };
 
 // ---------- așezarea pe masă ----------
 function put(s, x, y, z, room, order, flat) {
@@ -165,7 +167,8 @@ function layout() {
     ids.forEach((id, i) => put(seat(id), 6 + CW * z / 2 + i * pitch, H - 13.6, z, pitch));
   } else if (scene === "table" || scene === "chaos") {
     const h = $("head"), top = Math.max(16.5, (h.offsetTop + h.offsetHeight) / rem + 1.8);
-    if (scene === "table") rows(ids, top, H - 6.5, game.X.kind === "d" ? 1.6 : 1.16, 2.6, 6.4); else rows(ids, top, H - 6, .78, 2.6, ids.length > 6 ? 12.6 : 10.5);
+    if (scene === "table" && stage) rows(stage, top + 1, H - 6, 1.72, stage.length > 2 ? 7 : 11, 7);
+    else if (scene === "table") rows(ids, top, H - 6.5, game.X.kind === "d" ? 1.6 : 1.16, 2.6, 6.4); else rows(ids, top, H - 6, .78, 2.6, ids.length > 6 ? 12.6 : 10.5);
   }
   else if (scene === "spot") {
     const pitch = Math.min(15, (W - 11) / ids.length), z = Math.min(.5, (pitch - 1.6) / CW);
@@ -195,13 +198,13 @@ const round = () => S.x2 ? "Ultima rundă, cu puncte duble" : `Runda ${S.r} din 
 const enter = {
   lobby() {
     dry(); hero(null);
-    seats.forEach(s => { face(s, "none", "", true); mark(s, "out"); mark(s, "done"); mark(s, "won"); });
+    seats.forEach(s => { face(s, "none", "", true); tidy(s); });
     swap($("kick"), ""); swap($("title"), "");
     go("lobby");
   },
   ask() {
     dry(); hero(null);
-    seats.forEach(s => { mark(s, "out"); mark(s, "done"); mark(s, "duel"); mark(s, "won"); text(s.sub, ""); if (S.done.indexOf(s.id) < 0) face(s, "none"); });
+    seats.forEach(s => { tidy(s); if (S.done.indexOf(s.id) < 0) face(s, "none"); });
     swap($("kick"), round());
     swap($("title"), S.redo ? "Altă întrebare, uitați-vă pe telefon" : game.X.kind === "d" ? "Desenați pe telefon" : "Răspundeți pe telefon");
     go("table");
@@ -219,8 +222,8 @@ const enter = {
     at(T.question, () => { swap($("kick"), was()); swap($("title"), S.q); layout(); });
   },
   reveal() {
-    const ids = S.in.filter(id => S.a[id] !== undefined), all = !!S.all, T = all ? chaosTimes(ids.length) : revealTimes(ids.length, S.imps.length);
-    elapsed = T.open - (S.wait || 0);
+    const ids = S.in.filter(id => S.a[id] !== undefined), all = !!S.all, two = all ? !!S.two : S.imps.length > 1, T = revealTimes(ids.length, two ? 2 : 1, all);
+    elapsed = T.open - (S.wait || 0); stage = null;
     if (elapsed >= T.spot) return (all ? chaos : spotlight)(true);
     go("table");
     agree(ids);
@@ -231,24 +234,39 @@ const enter = {
       text(sub, from.length ? (from.length === 1 ? "vot de la " : "voturi de la ") + list(from) : "niciun vot");
       move(sub, [{ opacity: 0, transform: "translateY(.6rem)" }, { opacity: 1, transform: "none" }], 350, "", i * 90);
     }));
-    // Ordinea întoarcerii e aceeași la o reîncărcare a paginii
-    const good = ids.filter(id => S.imps.indexOf(id) < 0).sort((a, b) => mix(a) - mix(b)), last = good[good.length - 1];
+    // Ordinea e aceeași și după o reîncărcare a paginii. În runda-surpriză, întâi se întorc cei mai bănuiți.
+    const sus = id => S.in.filter(v => S.votes[v] === id).length;
+    const imps = all ? ids.slice().sort((a, b) => sus(b) - sus(a) || mix(a) - mix(b)).slice(0, two ? 2 : 1) : S.imps;
+    const good = ids.filter(id => imps.indexOf(id) < 0).sort((a, b) => mix(a) - mix(b)), last = good.pop(), duel = ids.filter(id => id === last || imps.indexOf(id) >= 0);
+    at(T.dark, () => { tv.classList.add("dark"); swap($("kick"), ""); swap($("title"), two ? "Cine sunt impostorii?" : "Cine e impostorul?"); });
+    good.forEach((id, i) => at(T.out[i], now => { face(seat(id), "back", "", now); mark(seat(id), "out", 1); if (!now) play("safe"); }));
+    at(T.duel, () => { stage = duel; layout(); });
+    // La fiecare bătaie, lumina sare de pe o carte pe alta; după ultima, toate stau nemișcate
+    const first = mix("inima");
+    T.beats.forEach((ms, i) => at(ms, now => {
+      if (now) return;
+      const left = duel.filter(id => seat(id).kind === "up"), id = left[(first + i) % left.length];
+      left.forEach(x => { mark(seat(x), "dim", x !== id); mark(seat(x), "hush"); });
+      play("beat");
+      move(seat(id).fly, [{ transform: "none" }, { transform: "scale(1.07)", offset: .22 }, { transform: "scale(1.02)", offset: .5 }, { transform: "scale(1.05)", offset: .62 }, { transform: "none" }], 420, "ease-out");
+      if (!(T.beats[i + 1] - ms < 900)) timers.push(setTimeout(() => left.forEach(x => { mark(seat(x), "dim"); mark(seat(x), "hush", 1); }), 460));
+    }));
+    imps.forEach((id, i) => at(T.wrong[i], now => { turn(id, now); if (!now && !all && i === imps.length - 1) { mark(seat(last), "out", 1); swap($("title"), ""); flood(id); } }));
     if (all) {
-      good.forEach((id, i) => at(T.out[i], now => { face(seat(id), "wrong", "", now); if (!now) play(i < 2 ? "wrong" : "safe"); if (!now && id === last) flood(id); }));
+      [last, ...good].forEach((id, i) => at(T.back[i], now => {
+        if (i === 1) { stage = null; layout(); }
+        turn(id, now, i && "more", i);
+        if (!now && T.back[i] === T.end) flood(id);
+      }));
       at(T.spot, () => chaos(false));
       return;
     }
-    good.forEach((id, i) => {
-      if (i === good.length - 1 && good.length > 1) at(T.out[i] - 1300, now => { [id, ...S.imps].forEach(x => mark(seat(x), "duel", 1)); if (!now) play("hold"); });
-      at(T.out[i], now => { const s = seat(id); face(s, "back", "", now); mark(s, "out", 1); if (id === last) [id, ...S.imps].forEach(x => mark(seat(x), "duel")); if (!now) play("safe"); });
-    });
-    S.imps.forEach((id, i) => at(T.wrong[i], now => { face(seat(id), "wrong", "", now); if (!now) { play("wrong"); if (i === S.imps.length - 1) flood(id); } }));
     at(T.spot, () => spotlight(false));
   },
   final() {
     dry(); hero(null);
     const r = ranked(S.pl), win = r.filter(p => p.rank === 1);
-    seats.forEach(s => { mark(s, "out"); mark(s, "done"); mark(s, "duel"); mark(s, "won"); text(s.sub, ""); });
+    seats.forEach(tidy);
     swap($("kick"), "Clasament final");
     swap($("title"), !win.length ? "Gata jocul!" : win.length > 1 ? "Egalitate: " + list(win.map(p => p.n)) + "!" : "Câștigă " + win[0].n + "!");
     go("final");
@@ -283,16 +301,18 @@ const update = {
   final() { text($("note"), "Încă un joc? Apăsați pe un telefon."); }
 };
 
+// Cartea se întoarce pe partea greșită
+function turn(id, now, sound, i) { const s = seat(id); ["out", "dim", "hush"].forEach(c => mark(s, c)); face(s, "wrong", "", now); if (!now) play(sound || "wrong", i); }
 // Culoarea impostorului inundă ecranul, pornind din cartea lui
 function flood(id) {
   const s = seat(id), e = $("flood"), far = Math.sqrt(W * W + H * H);
   e.style.left = s.x - 5 + "rem"; e.style.top = s.y - 5 + "rem"; e.style.display = "block";
-  timers.push(setTimeout(() => S.in.forEach(x => mark(seat(x), "bare", seat(x).kind === "wrong")), 400));
   const a = move(e, [{ transform: "scale(0)" }, { transform: `scale(${far / 4.6})` }], 900, "cubic-bezier(.6,0,.35,1)", 380);
-  setTimeout(() => { if (S.ph === "reveal") tv.classList.add("hot"); }, calm ? 0 : 800);
+  timers.push(setTimeout(() => { hot(); }, calm ? 0 : 920));
   a.onfinish = () => { e.style.display = "none"; };
 }
-const dry = () => { tv.classList.remove("hot"); $("flood").style.display = "none"; };
+const hot = () => { tv.classList.add("hot"); tv.classList.remove("dark"); };
+const dry = () => { stage = null; tv.classList.remove("hot"); tv.classList.remove("dark"); $("flood").style.display = "none"; };
 
 // Cartea impostorului, mare, în prim-plan. Când sunt doi, sunt două cărți.
 let heroes = [];
@@ -318,7 +338,7 @@ function hero(list) {
 function shrink(e, sizes, room) { for (const z of sizes) { e.style.fontSize = z + "rem"; if (e.scrollWidth <= room * rem) return; } }
 function spotlight(now) {
   const h = hero(S.imps), two = h.length > 1;
-  tv.classList.add("hot");
+  hot();
   swap($("kick"), ""); swap($("title"), "");
   text($("s1"), two ? "Impostorii sunt" : "Impostorul e");
   text($("who"), list(S.imps.map(nameOf)) + "!");
@@ -326,16 +346,25 @@ function spotlight(now) {
   text($("other"), quote(S.q2));
   const hits = S.in.filter(id => S.imps.indexOf(S.votes[id]) >= 0).map(nameOf);
   text($("caught"), (hits.length ? (hits.length === 1 ? "A ghicit " : "Au ghicit ") + list(hits) + "." : "N-a ghicit nimeni!") + (S.x2 ? " Puncte duble!" : ""));
-  seats.forEach(s => { mark(s, "out"); mark(s, "done"); mark(s, "duel"); mark(s, "bare"); text(s.sub, ""); if (now) s.fresh = true; });
+  stage = null;
+  seats.forEach(s => { tidy(s); s.fresh = true; });
   go("spot");
   shrink($("who"), [9, 7.6, 6.4, 5.4, 4.6, 3.8], W * .57 - 6.5);
-  S.pl.forEach(p => face(seat(p.i), "score", p.s, now));
+  // Clasamentul de jos urcă dintr-odată, ca să nu se amestece cu cărțile care pleacă
+  ranked(S.pl).forEach((p, i) => {
+    const s = seat(p.i);
+    face(s, "score", p.s, true);
+    if (now) return;
+    move(s.fly, [{ transform: "translateY(16rem)", opacity: 0 }, { transform: "none", opacity: 1 }], 520, "", 340 + i * 55);
+    move(s.label, [{ opacity: 0 }, { opacity: 1 }], 400, "", 520 + i * 55);
+  });
   points(now);
   // Locul din stânga: o carte mare sau două alăturate
   const cw = h[0].wide ? wideW : CW, ch = h[0].wide ? wideH : CH, z = Math.min(1.7, (H - 28.5) / ch, (W * .41 - 5 - (h.length - 1) * 1.6) / (cw * h.length));
   h.forEach((s, i) => {
     s.el.style.transform = `translate(${W * (two ? .222 : .245) + (i - (h.length - 1) / 2) * (cw * z + 1.6)}rem,${(H - 21) / 2 + 1.8}rem)`;
     s.card.style.transform = `scale(${z})`;
+    s.face.style.setProperty("--cap", 2.2 / z + "rem");
     setTimeout(() => { if (heroes[i] === s) face(s, "up", said(S.imps[i]), now); }, now ? 0 : 520 + i * 160);
   });
   ["s1", "who", "s2", "other", "caught"].forEach((k, i) => move($(k), [{ opacity: 0, transform: "translateX(2.4rem)" }, { opacity: 1, transform: "none" }], 520, "", now ? 0 : 160 + i * 150));
@@ -349,9 +378,10 @@ function points(now) {
 }
 // Runda-surpriză: sub fiecare răspuns apare întrebarea pe care a avut-o omul
 function chaos(now) {
-  tv.classList.add("hot");
+  hot();
   const ids = S.in.filter(id => S.a[id] !== undefined);
-  seats.forEach(s => { mark(s, "out"); mark(s, "done"); mark(s, "duel"); mark(s, "bare"); text(s.sub, ""); if (now) s.fresh = true; });
+  stage = null;
+  seats.forEach(s => { tidy(s); if (now) s.fresh = true; });
   go("chaos");
   swap($("kick"), "Surpriză!"); swap($("title"), "Toți ați fost impostori!");
   agree(ids);

@@ -14,26 +14,19 @@ export const introTimes = n => {
   const step = Math.min(420, 2600 / n), flips = 700, question = flips + n * step + 1500;
   return { flips, step, question, open: question + 900 };
 };
-// Dezvăluirea: întâi voturile, apoi se întorc pe rând cei nevinovați, la final impostorii (k = câți sunt)
-export const revealTimes = (n, k = 1) => {
-  const votes = 700, start = votes + 2600, others = Math.max(1, n - k), step = Math.min(620, 3000 / others), out = [];
-  let t = start;
-  for (let i = 0; i < others; i++) {
-    if (others > 1 && i === others - 1) t += 1300; // ultimii doi: suspans
-    out.push(t);
-    t += step;
-  }
-  const wrong = [out[out.length - 1] + 900], end = wrong[0] + (k - 1) * 900;
-  if (k > 1) wrong.push(end);
-  return { votes, out, wrong, spot: end + 1500, open: end + 3000 };
-};
-
-// Runda-surpriză: prima carte iese greșită, apoi a doua, apoi toate
-export const chaosTimes = n => {
-  const votes = 700, out = [votes + 2600, votes + 4700], step = Math.min(420, 2400 / n);
-  for (let i = 2; i < n; i++) out.push(out[1] + 1100 + (i - 2) * step);
-  const wrong = out[n - 1];
-  return { votes, out, wrong, spot: wrong + 1700, open: wrong + 3400 };
+// Dezvăluirea: voturile, apoi se întunecă. Cărțile pleacă una câte una până rămân două (trei, la doi impostori),
+// bate inima din ce în ce mai repede, o clipă de liniște, apoi se întoarce impostorul. k = câți impostori.
+// În runda-surpriză (all) totul începe la fel, dar după impostor se întorc și celelalte (back).
+export const revealTimes = (n, k = 1, all) => {
+  const votes = 700, dark = votes + 2600, gone = Math.max(0, n - k - 1), step = Math.min(560, 2600 / Math.max(1, gone)), out = [], beats = [], wrong = [], back = [];
+  for (let i = 0; i < gone; i++) out.push(dark + 1000 + i * step);
+  const duel = dark + 1100 + gone * step;
+  const heart = (t, times, gap) => { for (let i = 0; i < times; i++) { beats.push(t); t += gap; gap *= .84; } return beats[beats.length - 1] + 950; };
+  let end = heart(duel + 1000, 6, 840);
+  wrong.push(end);
+  if (k > 1) wrong.push(end = heart(end + 950, 3, 520));
+  if (all) for (let i = 0; i <= gone; i++) back.push(end = end + (i > 1 ? Math.min(300, 2400 / gone) : 1250));
+  return { votes, dark, out, duel, beats, wrong, back, end, spot: end + 1500, open: end + 3000 };
 };
 
 const plain = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
@@ -271,7 +264,7 @@ export class Game {
     ids.forEach(id => { S.gain[id] = voters.filter(v => v !== id && X.votes[v] !== id).length; S.all[id] = this.mine(id).x; this.p(id).s += S.gain[id]; });
     S.ph = "reveal"; S.imps = []; S.votes = { ...X.votes };
     delete S.end; delete S.dur;
-    S.open = this.now() + chaosTimes(ids.length).open;
+    S.open = this.now() + revealTimes(ids.length, S.two ? 2 : 1, true).open;
     this.change();
   }
   final() {

@@ -32,8 +32,10 @@ const SOUNDS = {
   vote() { tone(880, 0, .07, .12, "sine"); },
   tick() { tone(1100, 0, .05, .16, "square"); },
   safe() { hiss(0, .07, .35, 2200); tone(330, .02, .12, .14, "triangle"); },
-  hold() { tone(98, 0, 1.3, .3, "sawtooth", 104); tone(147, 0, 1.3, .16, "triangle", 156); },
-  wrong() { tone(311, 0, .5, .3, "sawtooth", 294); tone(392, 0, .5, .2, "triangle"); tone(622, .16, .7, .24, "triangle", 587); hiss(0, .5, .35, 500); },
+  // Bum-bum. Notele de sus sunt pentru televizoarele cu difuzoare mici, care nu au bas.
+  beat() { [[0, 1], [.19, .62]].forEach(([at, v]) => { tone(150, at, .3, .4 * v, "sine", 44); tone(230, at, .12, .2 * v, "triangle", 90); }); },
+  wrong() { tone(130, 0, .8, .26, "sine", 36); tone(311, 0, .5, .3, "sawtooth", 294); tone(392, 0, .5, .2, "triangle"); tone(622, .16, .7, .24, "triangle", 587); hiss(0, .5, .35, 500); },
+  more(i) { tone(330 * Math.pow(2, Math.min(i, 14) / 12), 0, .22, .26, "triangle"); hiss(0, .06, .3, 2400); },
   win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .12, i === 3 ? .9 : .22, .24, "triangle")); }
 };
-export function play(name) { if (ready()) try { SOUNDS[name](); } catch (e) {} }
+export function play(name, arg) { if (ready()) try { SOUNDS[name](arg); } catch (e) {} }
