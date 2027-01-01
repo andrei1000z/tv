@@ -7,6 +7,7 @@ export const TOKENS = [
   ["radio", "Radioul", "#0d9490", "#fff"], ["porumbel", "Porumbelul", "#2a62d4", "#fff"], ["umbrela", "Umbrela", "#7a42d4", "#fff"], ["papuc", "Papucul", "#e63f86", "#fff"]
 ];
 export const img = name => `img/${name}.webp`;
+export const brief = t => TILES[t].id === "taberei" ? "Dr. Taberei" : TILES[t].n;
 export const token = k => img("p-" + TOKENS[k][0]);
 export const house = (t, l) => img(TILES[t].t === "kiosk" ? "k-" + TILES[t].id : TILES[t].id + "-" + (l || 0));
 export const art = name => ART[name];

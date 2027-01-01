@@ -117,6 +117,9 @@ svg{display:block}
 .bit{position:absolute;z-index:0;left:0;top:0;width:3.6rem;height:4.8rem;border-radius:.6rem;background:#1f7a65;color:var(--cream);font:800 2.6rem/4.8rem Parkinsans,sans-serif;text-align:center}
 .bit.wrong{background:var(--hot);color:var(--ink)}
 
+#altjoc{display:none;position:absolute;z-index:5;left:50%;bottom:1.9rem;transform:translateX(-50%);padding:.75rem 1.4rem .7rem;border-radius:1.5rem;background:var(--deep);color:var(--cream);font-size:1.5rem;line-height:1.1;text-decoration:none}
+#altjoc:focus{outline:.3rem solid var(--cream);outline-offset:.2rem}
+[data-scene=lobby] #altjoc{display:block}
 /* ---------- telefonul ---------- */
 .phonemode{min-height:100vh;min-height:100dvh}
 #phone{display:flex;flex-direction:column;width:100%;max-width:480px;min-height:100vh;min-height:100dvh;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom));font-size:17px;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;transition:color .3s}

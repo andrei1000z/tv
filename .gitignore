@@ -1,2 +1,4 @@
 node_modules
 package-lock.json
+art/out
+art/__pycache__

@@ -1,7 +1,7 @@
 // Telefonul: arunci zarurile spre televizor, cumperi, licitezi, ridici etaje și faci oferte.
 import { FLATS, GROUP, GROUPS, LUCK, RIDE, SKIP, TILES } from "./board.js";
 import { LENGTHS, MAX, MIN, canBuild, floorCost, inGroup, ownedBy, pawnSum, price, redeemSum, roof } from "./game.js";
-import { TOKENS, house, img, lei, nr, token } from "./look.js";
+import { TOKENS, brief, house, img, lei, nr, token } from "./look.js";
 import { Net } from "../net.js";
 import { $, awake, calm, disk, list, make, newId, tab, text, whole } from "../util.js";
 
@@ -167,7 +167,7 @@ function swipe(pad, d) {
 function nav(p) {
   const own = ownedBy(S, p.i), can = own.filter(t => canBuild(S, p.i, t) && p.m >= floorCost(t));
   fill($("mine"), [own.map(t => [t, S.own[t], price(S, t)]), can, p.out, S.pl.length], e => {
-    const r = make("div", "strip"); own.forEach(t => { const w = S.own[t], b = btn(w[2] ? "pawned" : "", null, () => show(t)); b.style.setProperty("--g", tint(t)); b.append(pic(house(t, w[1])), make("b", "", where(t)), make("span", "", w[2] ? "amanet" : nr(price(S, t)))); if (can.indexOf(t) >= 0) b.append(make("i", "", "+")); r.append(b); });
+    const r = make("div", "strip"); own.forEach(t => { const w = S.own[t], b = btn(w[2] ? "pawned" : "", null, () => show(t)); b.style.setProperty("--g", tint(t)); b.append(pic(house(t, w[1])), make("b", "", brief(t)), make("span", "", w[2] ? "amanet" : nr(price(S, t)))); if (can.indexOf(t) >= 0) b.append(make("i", "", "+")); r.append(b); });
     if (!own.length) r.append(make("p", "", p.out ? "Umbli ca inspector: cine are blocul pe care ajungi plătește amendă." : "N-ai încă niciun cartier."));
     e.append(r); if (!p.out) e.append(btn("wide", "Fă o ofertă cuiva", () => { trade = { to: null, dm: 0, dt: [], cm: 0, ct: [] }; open = "trade"; sheet(); }));
   });
@@ -199,7 +199,7 @@ function deal(e, p, k) {
   const q = trade.to && P(trade.to); if (trade.to && (!q || q.out)) trade.to = null;
   fill(e, ["trade", trade, k, p.m, q && q.m, S.own], x => {
     if (!q) { const g = make("div", "who"); S.pl.filter(o => o !== p && !o.out).forEach(o => { const n = ownedBy(S, o.i).length, b = btn("", null, () => { trade.to = o.i; sheet(); }); b.append(pic(token(o.k)), make("b", "", o.n), make("span", "", n === 1 ? "un loc" : n ? n + " locuri" : "nimic")); g.append(b); }); return frame(x, "Cui îi faci oferta?", g); }
-    const pick = (id, key) => { const g = make("div", "pick"); ownedBy(S, id).forEach(t => { const on = trade[key].indexOf(t) >= 0, b = btn(on ? "on" : "", null, () => { trade[key] = on ? trade[key].filter(y => y !== t) : trade[key].concat(t); sheet(); }); b.style.setProperty("--g", tint(t)); b.setAttribute("aria-pressed", on); b.append(pic(house(t, S.own[t][1])), make("span", "", where(t))); g.append(b); }); if (!g.children.length) g.append(make("p", "", "N-are niciun cartier.")); return g; };
+    const pick = (id, key) => { const g = make("div", "pick"); ownedBy(S, id).forEach(t => { const on = trade[key].indexOf(t) >= 0, b = btn(on ? "on" : "", null, () => { trade[key] = on ? trade[key].filter(y => y !== t) : trade[key].concat(t); sheet(); }); b.style.setProperty("--g", tint(t)); b.setAttribute("aria-pressed", on); b.append(pic(house(t, S.own[t][1])), make("span", "", brief(t))); g.append(b); }); if (!g.children.length) g.append(make("p", "", "N-are niciun cartier.")); return g; };
     const coins = (key, max) => { const d = el("div", "sum"), set = v => { trade[key] = Math.max(0, Math.min(max, v)); sheet(); }; d.append(btn("", "−50", () => set(trade[key] - 50), !trade[key]), btn("", "−10", () => set(trade[key] - 10), !trade[key]), make("strong", "", nr(trade[key])), btn("", "+10", () => set(trade[key] + 10), trade[key] >= max), btn("", "+50", () => set(trade[key] + 50), trade[key] >= max)); return d; };
     const ok = trade.dt.length + trade.ct.length > 0;
     const b = frame(x, null, make("h3", "", `Vrei de la ${q.n}`), pick(q.i, "ct"), coins("cm", q.m), make("h3", "", "Dai în schimb"), pick(p.i, "dt"), coins("dm", p.m), btn("main", ok ? "Trimite oferta" : "Alege măcar un cartier", () => { send({ t: "offer", to: q.i, dm: trade.dm, dt: trade.dt, cm: trade.cm, ct: trade.ct }); open = null; trade = null; sheet(); toast("Oferta a plecat. Apare și pe televizor."); }, k || !ok));

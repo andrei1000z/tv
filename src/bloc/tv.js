@@ -2,7 +2,7 @@
 import { ART } from "./art.js";
 import { FLATS, GROUP, GROUPS, LUCK, SIZE, TILES } from "./board.js";
 import { Game, HOP, MIN, VER, floorCost, inGroup, ownedBy, price, redeemSum } from "./game.js";
-import { TOKENS, house, img, lei, nr, token } from "./look.js";
+import { TOKENS, brief, house, img, lei, nr, token } from "./look.js";
 import { Net } from "../net.js";
 import { qrcode } from "../qrcode.js";
 import { $, awake, calm, disk, make, newId, tab, text, whole } from "../util.js";
@@ -33,7 +33,11 @@ function cam(q, X, Y, x, y, ms) {
   world.style.transition = born > 200 ? "none" : `transform ${ms || 900}ms cubic-bezier(.45,.05,.2,1)`; world.style.transform = v;
 }
 const full = ms => cam(1, 90, 50.625, 60, 33.75, ms);
-function stage(t, ms) { const [x, y] = xy(t), [X, Y] = at3(x, y, .35); cam(1.62, X, Y, 35, 37, ms); }
+// De aproape: căsuța stă în stânga când în dreapta e un panou; altfel la mijloc, fără să se vadă prea multă masă goală
+function stage(t, panel, ms) {
+  const [x, y] = xy(t), [X, Y] = at3(x, y, .35), q = 1.62, s = q / K; if (panel) return cam(q, X, Y, 35, 37, ms);
+  const L = at3(-.9, 0)[0], R = at3(11.9, 0)[0], B = at3(0, -.9)[1], sx = Math.max(116 - (R - X) * s, Math.min(4 + (X - L) * s, 60)); cam(q, X, Y, sx, Math.max(60 - (B - Y) * s, 38), ms);
+}
 
 // ---------- orașul ----------
 function build() {
@@ -41,7 +45,7 @@ function build() {
   TILES.forEach((T, t) => {
     const [x, y] = xy(t), [X, Y] = at3(x, y), e = make("div", "plate " + T.t);
     e.style.left = X - U * .465 + "rem"; e.style.top = Y - U * .44 * SIN + "rem"; e.style.width = U * .93 + "rem"; e.style.height = U * .88 * SIN + "rem";
-    e.append(make("b", "", T.id === "taberei" ? "Dr. Taberei" : T.n), make("i", "", ""));
+    e.append(make("b", "", brief(t)), make("i", "", ""));
     $("plates").append(e); plates[t] = e;
   });
   // clădirile din spate întâi, apoi cele din față; în fiecare rând, de la stânga la dreapta, ca umbrele să cadă bine
@@ -65,7 +69,7 @@ function plate(t) {
   if (e._k === key) return; e._k = key;
   const c = p ? TOKENS[p.k] : null;
   e.style.background = c && !o[2] ? c[2] : ""; e.style.color = b.style.color = i.style.color = c && !o[2] ? c[3] : "";
-  e.classList.toggle("pawn", !!(o && o[2])); e.classList.toggle("sold", !!o); e.style.borderColor = c && o[2] ? c[2] : "";
+  e.classList.toggle("lien", !!(o && o[2])); e.classList.toggle("sold", !!o); e.style.borderColor = c && o[2] ? c[2] : "";
   i.textContent = T.p ? (o ? (o[2] ? "amanet" : nr(price(S, t))) : nr(T.p)) : T.t === "pot" ? nr(S.pot) : "";
   if (T.t === "hood") raise(t, o ? o[1] : 0);
 }
@@ -225,16 +229,16 @@ const enter = {
     at(420, () => { put(w, spotOf(p, p.at), 0); cam(1.28, X, Y, 60 + (x - 5.5) * 2.2, 36 - (y - 3) * 1.5, 1300); play("metro"); });
     at(1700, now => { w.j.getAnimations ? w.j.getAnimations().forEach(a => a.cancel()) : 0; w.j.animate([{ transform: "scale(.1)", opacity: 0 }, { transform: "scale(1.15)", opacity: 1, offset: .6 }, { transform: "none", opacity: 1 }], { duration: now ? 1 : 420, fill: "forwards" }); w.busy = false; settle(0); play("hop", 5); if (st.home) { release(p.i); fly(plates[0], p.i, 7); aside(`Mama îi dă ${lei(st.home)}`); } });
   },
-  luck(st) { const t = P(st.p).at; stage(t); say(`*${who(st)}* a pățit ceva…`); play("luck"); side("luck", e => { e.append(make("h2", "", LUCK[st.c].s), make("p", "", fate(LUCK[st.c]))); }); },
-  buy(st) { stage(st.tile); say(`*${who(st)}*, cumperi *${TILES[st.tile].n}*?`); mark(st.p); side("deed", e => deed(e, st.tile, P(st.p).m < TILES[st.tile].p ? "N-are destui bani. Poate la licitație?" : "")); },
-  sold(st) { stage(st.tile); const T = TILES[st.tile]; side("stamp", e => { e.style.setProperty("--c", TOKENS[P(st.p).k][2]); const m = make("img"); m.src = token(P(st.p).k); m.alt = ""; e.append(m, make("h2", T.n.length > 11 ? "long" : "", T.n), make("p", "", st.bid ? `Adjudecat cu ${lei(st.sum)}` : `Cumpărat cu ${lei(st.sum)}`)); }); say(`*${who(st)}* ia *${T.n}*!`); play(st.bid ? "hammer" : "buy"); fly(st.p, plates[st.tile], 7); glow(st.tile); mark(); const g = T.t === "hood" ? inGroup(S, st.p, T.g) : 0; if (g === 2) at(900, () => aside("Are două din grupă: poate ridica etaje!", 2400)); if (g === 3) at(900, () => aside("Are toată grupa!", 2400)); },
+  luck(st) { const t = P(st.p).at; stage(t, 1); say(`*${who(st)}* a pățit ceva…`); play("luck"); side("luck", e => { e.append(make("h2", "", LUCK[st.c].s), make("p", "", fate(LUCK[st.c]))); }); },
+  buy(st) { stage(st.tile, 1); say(`*${who(st)}*, cumperi *${TILES[st.tile].n}*?`); mark(st.p); side("deed", e => deed(e, st.tile, P(st.p).m < TILES[st.tile].p ? "N-are destui bani. Poate la licitație?" : "")); },
+  sold(st) { stage(st.tile, 1); const T = TILES[st.tile]; side("stamp", e => { e.style.setProperty("--c", TOKENS[P(st.p).k][2]); const m = make("img"); m.src = token(P(st.p).k); m.alt = ""; e.append(m, make("h2", T.n.length > 11 ? "long" : "", T.n), make("p", "", st.bid ? `Adjudecat cu ${lei(st.sum)}` : `Cumpărat cu ${lei(st.sum)}`)); }); say(`*${who(st)}* ia *${T.n}*!`); play(st.bid ? "hammer" : "buy"); fly(st.p, plates[st.tile], 7); glow(st.tile); mark(); const g = T.t === "hood" ? inGroup(S, st.p, T.g) : 0; if (g === 2) at(900, () => aside("Are două din grupă: poate ridica etaje!", 2400)); if (g === 3) at(900, () => aside("Are toată grupa!", 2400)); },
   nobody(st) { side(); say(`Nu vrea nimeni *${TILES[st.tile].n}*. Rămâne de vânzare.`); play("tick"); },
-  bid(st) { stage(st.tile); mark(); say(`Licitație: *${TILES[st.tile].n}*`); bidSeen = -1; side("bid", e => { const h = make("div", "left"); h.append(make("i")); e.append(make("p", "k"), make("strong"), make("div", "lead"), h, make("div", "in")); }); play("hammer"); },
+  bid(st) { stage(st.tile, 1); mark(); say(`Licitație: *${TILES[st.tile].n}*`); bidSeen = -1; side("bid", e => { const h = make("div", "left"); h.append(make("i")); e.append(make("p", "k"), make("strong"), make("div", "lead"), h, make("div", "in")); }); play("hammer"); },
   mine(st) { stage(st.tile); say(`*${who(st)}* e la el acasă, în *${TILES[st.tile].n}*.`.replace("la el acasă, în", TILES[st.tile].t === "kiosk" ? "la chioșcul propriu:" : "pe terenul propriu, în")); },
   idle(st) { stage(st.tile); say(`*${TILES[st.tile].n}* e la amanet. Nu se plătește nimic.`); },
   gratis(st) { stage(st.tile); say(`*${who(st)}* are chirie gratis! *${name(st.o)}* oftează.`); play("good"); },
   bill(st) {
-    stage(st.tile); say(`*${who(st)}* stă la *${name(st.o)}* în *${TILES[st.tile].n}*`.replace(/stă la (.*) în \*(Covrig|Shaorm|Gogoș)/, "mănâncă la $1, la *$2"));
+    stage(st.tile, 1); say(`*${who(st)}* stă la *${name(st.o)}* în *${TILES[st.tile].n}*`.replace(/stă la (.*) în \*(Covrig|Shaorm|Gogoș)/, "mănâncă la $1, la *$2"));
     side("bon", e => {
       const b = make("div", "paper"), T = TILES[st.tile]; b.append(make("h3", "", T.t === "kiosk" ? "Bon fiscal" : "Chitanță"), make("p", "", T.n));
       st.rows.forEach(([a, n]) => { const r = make("div"); r.append(make("span", "", a), make("b", "", nr(n))); b.append(r); });
@@ -407,8 +411,8 @@ export function startTv(isTv) {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { net.wake(); awake(); } });
   addEventListener("online", () => net.wake()); awake();
   const fs = root.requestFullscreen || root.webkitRequestFullscreen, isFull = () => document.fullscreenElement || document.webkitFullscreenElement;
-  const press = e => { unlock(); awake(); if (e.target && e.target.closest && e.target.closest("#qr")) return; if (fs && !isFull() && !tv.classList.contains("pressed")) try { const r = fs.call(root); if (r && r.catch) r.catch(() => {}); } catch (x) {} tv.classList.add("pressed"); };
-  addEventListener("click", press); addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " " || e.keyCode === 13) { e.preventDefault(); press(e); } });
+  const press = e => { unlock(); awake(); if (e.target && e.target.closest && e.target.closest("a")) return; if (fs && !isFull() && !tv.classList.contains("pressed")) try { const r = fs.call(root); if (r && r.catch) r.catch(() => {}); } catch (x) {} tv.classList.add("pressed"); };
+  addEventListener("click", press); addEventListener("keydown", e => { if (e.target && e.target.id === "altjoc") return; if (e.key === "Enter" || e.key === " " || e.keyCode === 13) { e.preventDefault(); press(e); } });
   document.addEventListener("fullscreenchange", () => { if (!isFull()) tv.classList.remove("pressed"); });
   let idle; const cursor = () => { tv.classList.remove("idle"); clearTimeout(idle); idle = setTimeout(() => tv.classList.add("idle"), 2500); }; addEventListener("mousemove", cursor); cursor();
   if (isTv) $("qr").removeAttribute("href"); else text($("hint"), "Dă un click pentru sunet și ecran complet");

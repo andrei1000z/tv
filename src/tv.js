@@ -504,13 +504,13 @@ export function startTv(isTv) {
   const full = root.requestFullscreen || root.webkitRequestFullscreen, isFull = () => document.fullscreenElement || document.webkitFullscreenElement;
   const press = e => {
     unlock(); awake();
-    if (e.target && e.target.closest && e.target.closest("#qr")) return;
+    if (e.target && e.target.closest && e.target.closest("a")) return;
     if (full && !isFull() && !tv.classList.contains("pressed")) { try { const r = full.call(root); if (r && r.catch) r.catch(() => {}); } catch (x) {} }
     else if (S.ph === "reveal") game.go("reveal", S.k);
     tv.classList.add("pressed");
   };
   addEventListener("click", press);
-  addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " " || e.keyCode === 13) { e.preventDefault(); press(e); } });
+  addEventListener("keydown", e => { if (e.target && e.target.id === "altjoc") return; if (e.key === "Enter" || e.key === " " || e.keyCode === 13) { e.preventDefault(); press(e); } });
   document.addEventListener("fullscreenchange", () => { if (!isFull()) tv.classList.remove("pressed"); });
   let idle;
   const cursor = () => { tv.classList.remove("idle"); clearTimeout(idle); idle = setTimeout(() => tv.classList.add("idle"), 2500); };

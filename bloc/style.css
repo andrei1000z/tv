@@ -8,7 +8,7 @@
 @font-face{font-family:SpaceMono;font-weight:700;font-display:swap;src:url(fonts/mono-ext.woff2) format("woff2");unicode-range:U+0102-0103,U+0218-021B}
 
 /* Orașul stă pe o masă vișinie. Hârtia e albă: chitanțe, acte, licitații. Galbenul înseamnă bani. */
-:root{--table:#683345;--deep:#3d1120;--ink:#2a0a16;--paper:#fffaf3;--gold:#ffc93c;--soft:#e9c9cf}
+:root{--table:#693446;--deep:#3d1120;--ink:#2a0a16;--paper:#fffaf3;--gold:#ffc93c;--soft:#e9c9cf}
 
 *{box-sizing:border-box;margin:0;padding:0}
 [hidden]{display:none!important}
@@ -35,10 +35,10 @@ svg,img{display:block}
 .plate.home,.plate.queue,.plate.luck,.plate.metro,.plate.check,.plate.pot{background:#5f5a7c;color:#fff}
 .plate.home b,.plate.queue b,.plate.luck b,.plate.metro b,.plate.check b{font-size:2.1rem}
 .plate.pot i{color:var(--gold)}
-.plate.pawn{background:#8b86a3;color:#fff;border:.4rem solid}
-.plate.pawn i{font:800 1.8rem/1 Gabarito,sans-serif}
+.plate.lien{background:#8b86a3;color:#fff;border:.4rem solid}
+.plate.lien i{font:800 1.8rem/1 Gabarito,sans-serif}
 
-.pawn:not(.plate){position:absolute;left:0;top:0;width:0;height:0}
+.pawn{position:absolute;left:0;top:0;width:0;height:0}
 .pawn>i{position:absolute;left:-4.2rem;top:-1.6rem;width:8.4rem;height:3.6rem;border-radius:50%;background:rgba(20,5,20,.34)}
 .jump{position:absolute;left:0;top:0;transform-origin:0 0}
 .jump img{position:absolute;max-width:none}
@@ -121,7 +121,7 @@ svg,img{display:block}
 .in img{height:4.2rem;margin:0 .5rem;transition:opacity .3s}
 .in .no{opacity:.18}
 #side.luck{top:15rem;text-align:center;padding-top:3.4rem;background:var(--gold)}
-#side.luck h2{font-size:3.5rem;line-height:1.14}
+#side.luck h2{font-size:3.4rem;line-height:1.27}
 #side.luck p{margin-top:1.5rem;font-size:2.5rem;line-height:1.15}
 .bust{left:34rem;width:52rem!important;top:12rem!important;right:auto!important;text-align:center;z-index:5}
 .bust img{height:17rem;margin:-1rem auto 1rem;transform:rotate(-78deg)}
@@ -168,6 +168,10 @@ svg,img{display:block}
 #hint{position:absolute;right:2.8rem;top:1.9rem;font-size:1.5rem;line-height:1;opacity:.8}
 .pressed #hint,#tv:not([data-ph=lobby]) #hint{display:none}
 
+#altjoc{display:none;position:absolute;z-index:5;right:2.8rem;top:4.9rem;padding:.9rem 1.5rem .8rem;border-radius:1.5rem;background:var(--deep);color:#fff;font-size:1.5rem;line-height:1.1;text-decoration:none}
+#altjoc:focus{outline:.3rem solid var(--gold);outline-offset:.2rem}
+[data-ph=lobby] #altjoc{display:block}
+
 /* finalul */
 #end{position:absolute;left:14rem;right:14rem;top:3.4rem;text-align:center}
 #end h2{margin-bottom:2rem;font-size:5rem}
@@ -188,12 +192,12 @@ svg,img{display:block}
 .few .row img{width:8rem;height:9.4rem}
 .few .row .t b{font-size:3rem}
 .few .row .t span{font-size:2rem}
-.few .row strong{font-size:3.6rem}
+.few .row strong{width:19rem;font-size:3.6rem}
 .few .bar{height:3.4rem}
 .row.first{height:9.4rem;background:#fff}
 .few .row.first{height:12.4rem}
 .few .row.first img{width:10rem;height:13.4rem}
-.few .row.first strong{font-size:4.6rem}
+.few .row.first strong{width:21rem;font-size:4.4rem}
 .row.first img{height:10.6rem;width:8rem;margin:-1.6rem -.7rem 0}
 .row.first b{color:var(--ink);font-size:3rem}
 .row.first .t span{color:#b3123a;font-size:2rem}

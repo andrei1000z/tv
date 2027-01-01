@@ -11,7 +11,8 @@ const BOTS = ["Robotel", "Tanti Tuța", "Nea Gigi", "Domnul Popa", "Doamna Iones
 export const cash = (S, id) => { const p = S.pl.find(q => q.i === id); return p ? p.m : 0; };
 export const ownedBy = (S, id) => Object.keys(S.own).map(Number).filter(t => S.own[t][0] === id);
 // Câte din grupa căsuței t are jucătorul id
-export const inGroup = (S, id, g) => GROUP[g].filter(t => S.own[t] && S.own[t][0] === id).length;
+// Chioșcurile n-au grupă de culoare: pentru ele se numără câte chioșcuri ai
+export const inGroup = (S, id, g) => (GROUP[g] || KIOSKS).filter(t => S.own[t] && S.own[t][0] === id).length;
 export const price = (S, t, extra) => {
   const T = TILES[t], o = S.own[t]; if (!o) return 0;
   const l = extra == null ? o[1] : extra;
