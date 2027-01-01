@@ -88,7 +88,7 @@ npm test
 npm run build
 ```
 
-`npm run build` scrie `app.js` și `bloc/app.js`, pe care le înțeleg și browserele vechi de televizor, apoi `paleta/screen.js` și `paleta/phone.js`. Unde nu există WebGL, „Paleta” se desenează plat, din `src/paleta/flat.js`.
+`npm run build` scrie `app.js` și `bloc/app.js`, pe care le înțeleg și browserele vechi de televizor, apoi `paleta/screen.js` și `paleta/phone.js`. Unde nu există WebGL sau placa video nu face față, „Paleta” se desenează plat, din `src/paleta/flat.js`.
 
 ## Mulțumiri
 

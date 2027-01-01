@@ -6,7 +6,7 @@ import { newCode, ScreenLink } from "./link.js";
 import { qmul, qrot } from "./pose.js";
 import { Sound } from "./sound.js";
 import qrcode from "../qrcode.js";
-import { $, disk, tab, text } from "../util.js";
+import { $, awake, disk, tab, text } from "../util.js";
 
 const ui = $("screen"), sound = new Sound(), now = () => performance.now(), clamp = (a, lo, hi) => Math.max(lo, Math.min(hi, a));
 ui.hidden = false;
@@ -92,7 +92,7 @@ function pause(on) { if (paused === on) return; paused = on; if (on) say("Pauză
 
 // ---------- meciul ----------
 function begin() {
-  mode = "play"; saved = { level }; paused = false; ready = mouse ? now() : 0; intro = now(); hits = 0; served = 0; disk.set("paleta-level", level); game.setLevel(level); game.score = [0, 0]; game.winner = null; game.idle(); scene.setRoom(LEVELS[level].id); sound.mood(LEVELS[level].id);
+  awake(); mode = "play"; saved = { level }; paused = false; ready = mouse ? now() : 0; intro = now(); hits = 0; served = 0; disk.set("paleta-level", level); game.setLevel(level); game.score = [0, 0]; game.winner = null; game.idle(); scene.setRoom(LEVELS[level].id); sound.mood(LEVELS[level].id);
   document.documentElement.style.setProperty("--room", ["#0f8059", "#1450c4", "#b41f3c"][level]); hush(); lobby();
 }
 function happen(name, d = {}) {
@@ -129,19 +129,21 @@ addEventListener("pointerdown", e => { sound.wake(); if (mouse) { mouse.down = 1
 
 // ---------- ecran complet, sunet, cursor ----------
 const root = document.documentElement, full = () => { try { document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen().catch(() => {}); } catch (e) {} };
-$("stage").addEventListener("dblclick", () => { if (!mouse) full(); });
+ui.addEventListener("dblclick", e => { if (!mouse && !e.target.closest("button")) full(); });
 addEventListener("keydown", e => { sound.wake(); if (e.key === "f" || e.key === "F") full(); else if (e.key === " " && mode === "play") { e.preventDefault(); pause(!paused); tell(true); } else if (e.key === "Escape" && mouse) leaveMouse(); });
 let curTimer; function wakeCursor() { ui.classList.toggle("still", !!mouse); clearTimeout(curTimer); curTimer = setTimeout(() => ui.classList.add("still"), 2500); } wakeCursor();
 function hint() { const s = !sound.ready && !quiet; text($("hint"), "Click pentru sunet, F pentru ecran complet"); $("hint").classList.toggle("on", s && (mode !== "play" || now() - intro < 9000)); }
 sound.wake(); setInterval(hint, 500);
+// nimeni nu atinge calculatorul cât joacă, deci ecranul trebuie ținut aprins
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && mode !== "lobby") awake(); });
 
 // ---------- bucla ----------
 function resize() { scene.pixel = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3.9e6 / (innerWidth * innerHeight))); scene.size(innerWidth, innerHeight); } addEventListener("resize", resize);
-let last = 0, slow = 0, count = 0;
+let last = 0, slow = 0, count = 0, warm = 0, bad = 0;
 function frame(t) {
   requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || .016), raw = t - last; last = t;
   // dacă placa video nu ține pasul, scade rezoluția, nu fluiditatea
-  if (raw < 200) { slow += raw; if (++count === 50) { const ms = slow / 50; if (ms > 21 && scene.q > .5) scene.quality(Math.max(.5, scene.q * .84)); slow = count = 0; } }
+  if (raw < 1000) { slow += raw; count++; if (slow > 1500) { const ms = slow / count; if (warm++) { bad = ms > 110 || ms > 42 && scene.q <= .5 ? bad + 1 : 0; if (bad > 1) scene.flatten(); else if (ms > 21 && scene.q > .5) scene.quality(Math.max(.5, scene.q * .8)); } slow = count = 0; } }
   const T = now();
   // Telefonul a tăcut: întâi pauză, poate revine singur; apoi codul iese din nou în față, iar scorul rămâne
   if (!mouse && mode !== "lobby") {
