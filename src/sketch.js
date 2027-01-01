@@ -5,6 +5,8 @@ const ZERO = 80, REACH = 45; // semnele de la „#” la „~”, fără „\”
 const chr = n => { const c = ZERO + n; return String.fromCharCode(c >= 92 ? c + 1 : c); };
 const ord = s => { const c = s.charCodeAt(0); return (c > 92 ? c - 1 : c) - ZERO; };
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+// Linia care iese din foaie se pierde dincolo de margine, nu se plimbă pe ea
+const inX = v => clamp(v, -12, SW + 12), inY = v => clamp(v, -12, SH + 12);
 
 // linii: [[x, y, x, y, ...], ...]
 export function pack(lines) {
@@ -17,7 +19,7 @@ export function pack(lines) {
   lines.forEach((l, i) => {
     if (i) out += " ";
     // drumul până la începutul liniei se face „pe sus”: marcat cu „!”
-    const half = j => to(Math.round(clamp(l[j], 0, SW) * 2), Math.round(clamp(l[j + 1], 0, SH) * 2));
+    const half = j => to(Math.round(inX(l[j]) * 2), Math.round(inY(l[j + 1]) * 2));
     half(0); out += "!";
     for (let j = 2; j < l.length; j += 2) half(j);
   });
@@ -103,9 +105,9 @@ export function pad(canvas, changed) {
   };
   const at = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * SW, (e.clientY - r.top) / r.height * SH]; };
   const add = e => {
-    const [x, y] = at(e), n = cur.length, px = cur[n - 2], py = cur[n - 1];
+    const p = at(e), x = inX(p[0]), y = inY(p[1]), n = cur.length, px = cur[n - 2], py = cur[n - 1];
     if (Math.abs(x - px) + Math.abs(y - py) < 2.2) return;
-    cur.push(clamp(x, 0, SW), clamp(y, 0, SH));
+    cur.push(x, y);
     // desenăm doar bucata nouă, ca linia să stea lipită de deget
     ctx.beginPath();
     if (n >= 4) { ctx.moveTo((cur[n - 4] + px) / 2, (cur[n - 3] + py) / 2); ctx.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2); }
@@ -114,23 +116,27 @@ export function pad(canvas, changed) {
   };
   // Linia terminată rămâne exact cum va arăta pe televizor
   const end = e => { if (!cur || e.pointerId !== id) return; lines[lines.length - 1] = tidy(cur); cur = null; id = null; all(); changed(); };
-  canvas.addEventListener("pointerdown", e => {
+  const start = e => {
     if (cur || e.button > 0 || lines.length >= 150) return;
-    e.preventDefault(); id = e.pointerId;
+    id = e.pointerId;
     try { canvas.setPointerCapture(id); } catch (x) {}
     const [x, y] = at(e);
-    cur = [clamp(x, 0, SW), clamp(y, 0, SH)]; lines.push(cur); style();
+    cur = [x, y]; lines.push(cur); style();
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + .01, y); ctx.stroke();
     changed();
-  });
-  canvas.addEventListener("pointermove", e => {
+  };
+  const move = e => {
     if (!cur || e.pointerId !== id) return;
     const many = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
     (many.length ? many : [e]).forEach(add);
+  };
+  // Telefoanele vechi nu au evenimente „pointer”, doar „touch”. Oricum, degetul pe foaie nu trebuie să miște pagina.
+  const old = !window.PointerEvent, touch = fn => e => { e.preventDefault(); if (old) Array.prototype.forEach.call(e.changedTouches, t => fn({ clientX: t.clientX, clientY: t.clientY, pointerId: t.identifier })); };
+  [["down", "start", start], ["move", "move", move], ["up", "end", end], ["cancel", "cancel", end]].forEach(([p, t, fn]) => {
+    if (!old) canvas.addEventListener("pointer" + p, fn);
+    canvas.addEventListener("touch" + t, touch(fn), { passive: false });
   });
-  ["pointerup", "pointercancel", "lostpointercapture"].forEach(n => canvas.addEventListener(n, end));
-  // iPhone: degetul pe foaie nu trebuie să miște pagina
-  ["touchstart", "touchmove"].forEach(n => canvas.addEventListener(n, e => e.preventDefault(), { passive: false }));
+  if (!old) canvas.addEventListener("lostpointercapture", end);
   return {
     fit,
     clear() { lines = []; cur = null; all(); changed(); },

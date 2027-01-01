@@ -227,7 +227,8 @@ const enter = {
     if (elapsed >= T.spot) return (all ? chaos : spotlight)(true);
     go("table");
     agree(ids);
-    ids.forEach(id => { face(seat(id), "up", said(id), true); mark(seat(id), "done"); });
+    S.in.forEach(id => mark(seat(id), "done"));
+    ids.forEach(id => face(seat(id), "up", said(id), true));
     swap($("kick"), was()); swap($("title"), S.q);
     at(T.votes, () => ids.forEach((id, i) => {
       const from = S.in.filter(v => S.votes[v] === id).map(nameOf), sub = seat(id).sub;
@@ -238,7 +239,7 @@ const enter = {
     const sus = id => S.in.filter(v => S.votes[v] === id).length;
     const imps = all ? ids.slice().sort((a, b) => sus(b) - sus(a) || mix(a) - mix(b)).slice(0, two ? 2 : 1) : S.imps;
     const good = ids.filter(id => imps.indexOf(id) < 0).sort((a, b) => mix(a) - mix(b)), last = good.pop(), duel = ids.filter(id => id === last || imps.indexOf(id) >= 0);
-    at(T.dark, () => { tv.classList.add("dark"); swap($("kick"), ""); swap($("title"), two ? "Cine sunt impostorii?" : "Cine e impostorul?"); });
+    at(T.dark, () => { tv.classList.add("dark"); S.in.forEach(id => mark(seat(id), "out", S.a[id] === undefined)); swap($("kick"), ""); swap($("title"), two ? "Cine sunt impostorii?" : "Cine e impostorul?"); });
     good.forEach((id, i) => at(T.out[i], now => { face(seat(id), "back", "", now); mark(seat(id), "out", 1); if (!now) play("safe"); }));
     at(T.duel, () => { stage = duel; layout(); });
     // La fiecare bătaie, lumina sare de pe o carte pe alta; după ultima, toate stau nemișcate

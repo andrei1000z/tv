@@ -110,8 +110,7 @@ function render() {
   if (S.ph === "ask" && !mine && S.done.indexOf(me.id) >= 0) mine = { k: S.k, x: null, old: true };
   const v = which(), p = player(me.id), playing = S.ph !== "lobby" && S.ph !== "final";
   text($("pround"), !playing ? "" : S.x2 ? "Ultima rundă, puncte duble" : `Runda ${S.r} din ${S.R}`);
-  // cât ține dezvăluirea, scorul de sus rămâne cel vechi, ca să nu strice surpriza
-  text($("pscore"), playing && p ? many(p.s - (v === "look" && S.gain && S.gain[me.id] || 0), "punct", "puncte") : "");
+  corner(v, p);
   if (v === "late") {
     text($("waittitle"), "Intri de la runda următoare"); text($("waitnote"), "Până atunci, uită-te la televizor."); $("waitback").hidden = true;
     return go("wait");
@@ -121,6 +120,12 @@ function render() {
   document.body.classList.toggle("hotbody", v === "result" && (S.imps.indexOf(me.id) >= 0 || !!S.all));
   go(v);
   if (draws[v]) draws[v](p, first);
+}
+// Colțul din dreapta sus: scorul, iar spre final, cât timp mai ai
+function corner(v, p) {
+  const s = v === "ask" && endAt ? Math.ceil((endAt - Date.now()) / 1000) : 99;
+  // cât ține dezvăluirea rămâne scorul vechi, ca să nu strice surpriza
+  text($("pscore"), s <= 0 ? "Gata timpul" : s <= 15 ? `Mai ai ${s} s` : p && S.ph !== "lobby" && S.ph !== "final" ? many(p.s - (v === "look" && S.gain && S.gain[me.id] || 0), "punct", "puncte") : "");
 }
 const draws = {
   lobby() {
@@ -254,8 +259,7 @@ function beat() {
     if (S.ph === "talk" && myVote && myVote.k === S.k && S.vo[me.id] !== myVote.z && t - myVote.at > 1300) { myVote.at = t; toTv({ t: "v", k: myVote.k, x: myVote.x, z: myVote.z }); }
     if (view === "look" && t >= openAt) render();
     if (view === "ask" && endAt) {
-      const s = Math.ceil((endAt - t) / 1000);
-      if (s <= 15) text($("pscore"), s > 0 ? `Mai ai ${s} s` : "Gata timpul");
+      corner(view, player(me.id));
       // la desen, când se termină timpul pleacă ce ai apucat să desenezi
       if (Q.y === "d" && endAt - t < 1300 && !sheet.empty) sendSketch();
     }
