@@ -103,7 +103,7 @@ svg{display:block;fill:currentColor}
 .tvmode .tight .nm span{flex:none;margin-left:.55em;font-size:.4em}
 .tvmode .tight .row>strong{font-size:.66em}
 .tvmode .row.on .nm span{color:inherit}
-.tvmode .row>strong{flex:none;margin-left:.3em;font:900 .58em/1 X,sans-serif}
+.tvmode .row>strong{flex:none;margin-left:.3em;font:900 .53em/1 X,sans-serif}
 .tvmode .row>strong.word{font:700 .36em/1 X,sans-serif;color:var(--soft)}
 .tvmode .row.off,.tvmode .row.out,.tvmode .row.pass{opacity:.4}
 .tvmode .row>strong em{font-style:normal;color:var(--soft)}

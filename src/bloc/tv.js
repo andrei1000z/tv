@@ -146,9 +146,9 @@ function glow() { const w = marked && pins.get(marked), p = w && P(marked), on =
 const rows = new Map(), shown = {};
 // Un nume lung sau o notă lungă se micșorează cât să încapă lângă bani
 function squeeze(c) {
-  const box = c.b.parentNode, tight = $("rows").className, k = [c.b.textContent, c.s.textContent, c.v.className, c.v.textContent.length, c.e.offsetHeight, tight, S.ph].join(); if (c._q === k || !c.e.offsetHeight) return;
-  c._q = k; const E = [[c.b, tight ? .56 : .4], [c.s, tight ? .4 : .25]], W = box.clientWidth; E.forEach(([e]) => { e.style.fontSize = ""; }); if (!W) return;
-  E.forEach(([e, f]) => { const w = tight ? c.b.offsetWidth + c.s.offsetWidth * 1.3 : e.offsetWidth; if (w > W) e._w = f * Math.max(.5, W / w - .01); else e._w = 0; }); E.forEach(([e]) => { if (e._w) e.style.fontSize = e._w.toFixed(3) + "em"; });
+  const box = c.b.parentNode, tight = $("rows").className, W = box.clientWidth, k = [c.b.textContent, c.s.textContent, W, c.e.offsetHeight, tight].join(); if (c._q === k || !W) return;
+  c._q = k; const E = [[c.b, tight ? .56 : .4], [c.s, tight ? .4 : .25]]; E.forEach(([e]) => { e.style.fontSize = ""; });
+  E.forEach(([e, f]) => { const w = tight ? c.b.offsetWidth + c.s.offsetWidth * 1.3 : e.offsetWidth; if (w > W) e._w = f * Math.max(.5, W / w - .015); else e._w = 0; }); E.forEach(([e]) => { if (e._w) e.style.fontSize = e._w.toFixed(3) + "em"; });
 }
 function table() {
   const end = S.ph === "final", order = end ? S.rank.map(r => r.i) : S.pl.map(p => p.i), n = order.length, room = H - 2 * (MY + th + LANE) - 2.6, h = Math.min(end ? 7.4 : 6.8, room / n * .92), tight = h < 5, gap = Math.min(1, room / n * .08), top = (room - n * h - (n - 1) * gap) / 2, Y = k => `translateY(${(top + k * (h + gap)).toFixed(2)}rem)`, first = S.st.t === "first" || S.st.t === "begins";
@@ -246,7 +246,7 @@ const enter = {
   roll(st) { const p = P(st.p); ring(p.at); mark(st.p); dice(); wait(1); say(st.again ? `Dublă! ${p.n} mai aruncă` : `${p.n}, aruncă zarurile!`); play("turn"); },
   dice(st) {
     const p = P(st.p), e = dice(st.a, st.b), d = st.a === st.b; mark(st.p); ring(p.at); wait(0); say(`${p.n} aruncă…`); if (born > 1000 || calm) { [st.a, st.b].forEach((v, k) => { e.children[k].className = "die f" + v; }); } else { play("dice"); [st.a, st.b].forEach((v, k) => tumble(e.children[k], v, k)); }
-    at(980, now => { say(st.cell ? (d ? `Dublă! ${p.n} e liber!` : `${p.n} n-a dat dublă`) : `${p.n} a dat ${st.a + st.b}${d ? ", dublă!" : ""}`, d && !st.cell ? (st.n === 3 ? "A treia la rând…" : "Mai aruncă o dată după.") : ""); if (d && !now) play("double"); if (!st.cell && !(d && st.n === 3) || st.cell && d) ring((p.at + st.a + st.b) % SIZE, 1); });
+    at(980, now => { say(st.cell ? (d ? `Dublă! ${p.n} e liber!` : `${p.n} n-a dat dublă`) : `${p.n} a dat ${st.a + st.b}${d ? ", dublă!" : ""}`, d && !st.cell ? (st.n === 3 ? "A treia la rând…" : "Mai aruncă o dată după mutare.") : ""); if (d && !now) play("double"); if (!st.cell && !(d && st.n === 3) || st.cell && d) ring((p.at + st.a + st.b) % SIZE, 1); });
   },
   move(st) { const p = P(st.p), n = Math.abs(st.n), ms = 90 + n * HOP * (n > 12 ? .55 : 1); if (born > ms) { delete hold[p.i]; ring(p.at); return settle(0); } walk(p, st.from, st.n, st.home); },
   home(st) { say(`${who(st)} e la Start`); }, visit(st) { say(`${who(st)} e doar în vizită`, "La închisoare, dar în trecere."); },
@@ -276,7 +276,7 @@ const enter = {
     const all = st.from === "all", one = st.from && !all; payer(st.id, token(st.p), st.sum, one ? token(st.from) : mark2(all ? "palma" : "noroc")); say(one ? `${name(st.from)} plătește` : `${who(st)} primește bani!`, one ? `Banii merg la ${who(st)}.` : all ? "Câte ceva de la fiecare." : ""); flow(1, 6); at(820, now => { free(st.p); if (!now) play("coin"); });
   },
   keep(st) { sign("cheie"); say(`${who(st)} păstrează cartea`, "Iese din închisoare când vrea."); play("good"); }, phew(st) { say(`${who(st)} scapă`, "N-are pentru ce plăti."); play("good"); },
-  drop(st) { sign("casa"); ring(st.tile); say(`Jos o casă în ${TILES[st.tile].n}`); play("fall"); }, grow(st) { sign("casa"); ring(st.tile); say(`Casă gratis în ${TILES[st.tile].n}!`); play("build"); },
+  drop(st) { sign("casa"); ring(st.tile); say(`Pică o casă în ${TILES[st.tile].n}`); play("fall"); }, grow(st) { sign("casa"); ring(st.tile); say(`Casă gratis în ${TILES[st.tile].n}!`); play("build"); },
   chip(st) { payer(st.id, mark2("palma"), st.sum, mark2(S.pk ? "park" : "impozit")); say("Toți pun bani", S.pk ? "Se strâng la Parcare." : ""); flow(0, 8); at(700, () => play("coin")); },
   pick(st) { sign(st.k === "swap" ? "schimb" : "palma"); mark(st.p); say(st.k === "swap" ? `${who(st)}, cu cine schimbi locul?` : `${who(st)}, cine plătește?`, "Alege de pe telefon."); },
   swap(st) { prop("pay:" + st.id, e => { const c = icon("schimb"); e.append(token(st.p), c, token(st.o)); }); say(`${who(st)} și ${name(st.o)} schimbă locul!`); play("card"); leap(P(st.p), 900); leap(P(st.o), 900); at(920, () => ring(P(st.p).at)); },
