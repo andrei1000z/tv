@@ -10,11 +10,13 @@ Joc de familie pentru 3–12 oameni: televizorul e masa, telefoanele sunt cărț
 
 1. Deschide linkul pe televizor (în browserul lui sau de pe un laptop legat prin HDMI).
 2. Fiecare scanează codul QR cu telefonul și își scrie numele. Fără cont, fără instalare.
-3. Toți primesc aceeași întrebare pe telefon, de exemplu „Câte ore dormi pe noapte?”. Unul singur primește alta: „Câte cafele bei pe săptămână?”.
+3. Toți primesc aceeași întrebare pe telefon, de exemplu „Câte minciuni ai zis azi?”. Unul singur primește alta: „Câte pahare de apă ai băut azi?”. De la 6 jucători în sus, doi primesc altceva.
 4. Răspunsurile apar pe televizor, apoi și întrebarea adevărată. Abia atunci își dă seama impostorul că el e.
 5. Discutați, apoi votați pe telefon.
 
-Cine ghicește impostorul ia 2 puncte. Impostorul ia câte un punct de la fiecare om păcălit.
+Sunt 231 de perechi, de patru feluri: numere, oameni de la masă, cuvinte și desene. La desene, toți au de desenat o pisică, iar unul un tigru.
+
+Cine ghicește un impostor ia 2 puncte. Impostorul ia câte un punct de la fiecare om păcălit. Ultima rundă are puncte duble, iar la final fiecare primește un titlu. În unele jocuri vine și o rundă-surpriză. Ce se întâmplă în ea nu scrie aici.
 
 Nu sunteți destui? Din telefon puteți adăuga roboți.
 
@@ -25,9 +27,10 @@ Pagina e statică și se ține pe GitHub Pages. Aceeași adresă e televizor pe 
 | Fișier | Ce face |
 | --- | --- |
 | `src/questions.js` | perechile de întrebări. Aici adaugi altele. |
-| `src/game.js` | regulile: runde, impostor, voturi, puncte, roboți |
+| `src/game.js` | regulile: runde, impostori, voturi, puncte, titluri, roboți |
 | `src/tv.js` | ecranul de televizor. Aici rulează și jocul. |
 | `src/phone.js` | ecranul de telefon |
+| `src/sketch.js` | desenele: foaia de pe telefon și liniile trimise la televizor |
 | `src/net.js` | legătura dintre ele, prin două servere MQTT publice deodată (HiveMQ și EMQX) |
 
 Mesajele sunt criptate cu o cheie făcută din codul mesei. Codul are doar 4 cifre, deci e bun pentru un joc, nu pentru secrete.
