@@ -4,13 +4,15 @@ Televizorul e masa, telefoanele sunt cărțile din mână. Deschizi linkul pe te
 
 | | |
 | --- | --- |
-| **[Bloc cu bloc](https://andrei1000z.github.io/tv/bloc/)** | jocul clasic cu proprietăți, mutat în București: cumperi cartiere, ridici etaje și hoteluri, iar cine ajunge la tine plătește chirie (2–8 jucători) |
+| **[Bloc cu bloc](https://andrei1000z.github.io/tv/bloc/)** | jocul clasic cu proprietăți, mutat în București: cumperi cartiere, construiești case și hoteluri, iar cine ajunge la tine plătește chirie (2–8 jucători) |
 | **[Întrebarea greșită](https://andrei1000z.github.io/tv/)** | toți primiți aceeași întrebare, unul primește alta. Aflați cine (3–12 jucători) |
 | **[Paleta](https://andrei1000z.github.io/tv/paleta/)** | ping-pong 3D cu un bot. Telefonul e paleta: o rotești și o miști prin aer, iar pe ecran face la fel (un jucător) |
 
 ## Bloc cu bloc
 
-![Tabla cu Bucureștiul în mijloc și jucătorii pe margini](bloc/captura.jpg)
+![Tabla pe tot televizorul, cu pionii colorați pe margini și jucătorii în mijloc](bloc/captura.jpg)
+
+Fiecare are culoarea lui: pionul de pe televizor, tot ce cumpără pe tablă și ecranul telefonului sunt la fel, deci te găsești dintr-o privire.
 
 Tabla are 40 de căsuțe: 22 de cartiere în opt grupe de culoare, Gara de Nord, metroul, tramvaiul 41 și aeroportul, factura la curent și cea la apă caldă, două taxe, cărți de Noroc și de Pățanie, închisoarea, parcarea și controlul.
 
@@ -19,14 +21,14 @@ La început aruncă toți deodată: cine dă cel mai mult pornește primul. Cu �
 1. Arunci zarurile de pe telefon, spre televizor. La dublă mai dai o dată, iar a treia dublă la rând te duce la închisoare.
 2. De fiecare dată când treci pe la Start, iei 200 de lei.
 3. Ajungi pe ceva liber? Cumperi. Dacă nu vrei, se face licitație pentru toată masa.
-4. Ajungi la altcineva? Plătești chirie, cu chitanță: dai bancnotele cu degetul, spre televizor. Dacă are toată grupa, chiria e dublă.
-5. Cu toată grupa ridici etaje, pe rând: patru etaje, apoi hotel. Blocul crește pe tablă. Banca are doar 32 de etaje și 12 hoteluri; când se termină, aștepți să vândă cineva.
+4. Ajungi la altcineva? Plătești chirie: dai bancnotele cu degetul, spre televizor. Dacă are toată grupa, chiria e dublă.
+5. Cu toată grupa construiești, pe rând: patru case, apoi hotel. Banca are doar 32 de case și 12 hoteluri; când se termină, aștepți să vândă cineva.
 6. Propui schimburi oricând: cartiere, bani, cărți de ieșire din închisoare.
-7. N-ai bani? Vinzi etaje pe jumătate de preț sau amanetezi. Dacă tot nu ajunge, dai faliment și treci în galerie, de unde poți face gălăgie pe televizor.
+7. N-ai bani? Vinzi case la jumătate de preț sau amanetezi. Dacă tot nu ajunge, dai faliment și treci în galerie, de unde poți face gălăgie pe televizor.
 
-Alegeți cât ține: 30, 60 sau 90 de minute, ori până rămâne unul. La final vedeți averile, cum au crescut tură cu tură și recordurile serii. Televizorul ține minte cine a câștigat serile trecute.
+Alegeți cât ține: 30, 60 sau 90 de minute, ori până rămâne unul. La final se numără averile și fiecare primește un titlu. Televizorul ține minte cine a câștigat serile trecute.
 
-Cât te gândești dacă cumperi un loc, pe televizor apare și o poveste adevărată despre el.
+Pe telefon, când deschizi o proprietate, găsești și o poveste adevărată despre locul ăla.
 
 Regulile sunt cele clasice ale jocurilor de felul ăsta. Numele, tabla, desenele, cărțile și prețurile sunt făcute de la zero, pentru București.
 
@@ -71,7 +73,7 @@ Pagina e statică și se ține pe GitHub Pages. Aceeași adresă e televizor pe 
 | `src/game.js`, `src/tv.js`, `src/phone.js`, `src/sketch.js` | „Întrebarea greșită”: regulile, televizorul, telefonul, desenele |
 | `src/bloc/board.js` | „Bloc cu bloc”: cartierele, prețurile, chiriile, cărțile și poveștile. Aici le schimbi. |
 | `src/bloc/game.js`, `src/bloc/tv.js`, `src/bloc/phone.js` | „Bloc cu bloc”: regulile, televizorul, telefonul |
-| `bloc/img/` | tabla, clădirile pe bucăți, pionii și zarurile, randate 3D în Blender cu scripturile din `art/` |
+| `src/bloc/look.js`, `src/bloc/icons.js` | culorile jucătorilor și pictogramele |
 | `src/paleta/pose.js`, `src/paleta/xr.js` | „Paleta”: unde e telefonul și cum e întors, din senzori sau din cameră |
 | `src/paleta/link.js` | „Paleta”: legătura directă dintre telefon și ecran |
 | `src/paleta/physics.js`, `src/paleta/game.js` | „Paleta”: mingea, regulile, botul. Nivelurile se reglează din `EASY` și `HARD`. |
@@ -92,4 +94,4 @@ npm run build
 
 ## Mulțumiri
 
-Fonturi, toate cu licența OFL (în folderele `fonts/`): [Parkinsans](https://github.com/redstonedesign/parkinsans), Rammetto One, Gabarito, Space Mono și [Anybody](https://github.com/Etcetera-Type-Co/Anybody). Grafica 3D: [three.js](https://threejs.org) (MIT). Codul QR: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) de Kazuhiko Arase (MIT).
+Fonturi, toate cu licența OFL (în folderele `fonts/`): [Parkinsans](https://github.com/redstonedesign/parkinsans), [Sofia Sans](https://github.com/lettersoup/Sofia-Sans) și [Anybody](https://github.com/Etcetera-Type-Co/Anybody). Pictogramele: [Phosphor Icons](https://phosphoricons.com) (MIT). Grafica 3D: [three.js](https://threejs.org) (MIT). Codul QR: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) de Kazuhiko Arase (MIT).

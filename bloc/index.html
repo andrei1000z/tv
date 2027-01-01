@@ -4,64 +4,55 @@
 <meta charset="utf-8">
 <title>Bloc cu bloc</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Joc de familie pe televizor și telefoane. Cumperi cartiere din București, ridici blocuri, iar cine ajunge la tine plătește chirie.">
-<meta name="theme-color" content="#4a0e24">
+<meta name="description" content="Joc de familie pe televizor și telefoane. Cumperi cartiere din București, construiești, iar cine ajunge la tine plătește chirie.">
+<meta name="theme-color" content="#151b38">
 <meta property="og:title" content="Bloc cu bloc">
-<meta property="og:description" content="Cumperi cartiere din București, ridici blocuri, iar cine ajunge la tine plătește chirie.">
+<meta property="og:description" content="Cumperi cartiere din București, construiești, iar cine ajunge la tine plătește chirie.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://andrei1000z.github.io/tv/bloc/">
 <meta property="og:image" content="https://andrei1000z.github.io/tv/bloc/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="preload" href="fonts/fat.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/gab-800.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=f589dd6b">
+<link rel="preload" href="fonts/x900.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/c600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=3a072329">
 </head>
 <body>
 <noscript>Jocul are nevoie de JavaScript.</noscript>
 
 <!-- Televizorul -->
 <div id="tv" hidden>
-  <div id="world">
-    <div id="town"></div>
-    <div id="plates"></div>
-    <div id="lots"></div>
-    <div id="pawns"></div>
-    <div id="sail"></div>
-    <div id="life"></div>
-    <div id="night"></div>
+  <div id="board"></div>
+  <div id="pins"><div id="bars"><i></i><i></i><i></i><i></i></div></div>
+  <div id="mid">
+    <div id="side"><i id="on"></i><div id="rows"></div><p id="meta"><span id="code"></span><span id="clock"></span></p></div>
+    <div id="stage">
+      <h1 id="say"></h1><p id="note"></p><div id="prop"></div><p id="news"></p>
+      <div id="flash" hidden><h1 id="fsay"></h1><p id="fnote"></p><div id="fprop"></div></div>
+    </div>
   </div>
-  <div id="west"></div>
-  <div id="east"></div>
-  <p id="code"></p>
-  <p id="clock"></p>
-  <i id="bank"></i>
-  <div id="stage"><div id="card"></div></div>
-  <div id="say"><p id="line"></p><p id="aside"></p></div>
-  <div id="shade"></div>
-  <div id="halt"><h2>Pauză</h2><p>Continuați de pe orice telefon.</p></div>
-  <div id="over"></div>
   <div id="lob">
-    <div>
+    <div class="lobhead">
       <section>
-        <h1>Bloc<br>cu bloc</h1>
-        <p class="how">Cumperi cartiere, ridici etaje și hoteluri, iar cine ajunge la tine plătește chirie.</p>
-        <p>Sau intră cu codul pe <span id="addr"></span></p>
+        <h1>Bloc cu bloc</h1>
+        <p>Scanează codul cu telefonul. Sau intră pe <b id="addr"></b> și scrie:</p>
         <strong id="bigcode"></strong>
       </section>
-      <aside><a id="qr" target="_blank" rel="noopener" aria-label="Intră în joc"></a><b>Scanează cu telefonul</b></aside>
+      <a id="qr" target="_blank" rel="noopener" aria-label="Intră în joc"></a>
     </div>
-    <footer><p id="hint">Apasă OK pentru sunet și ecran complet</p><a id="altjoc" href="../">Alt joc: <b>Întrebarea greșită</b></a></footer>
+    <div id="guests"></div>
+    <footer><span id="ready"></span><span id="hint">Apasă OK pentru sunet și ecran complet</span><a id="altjoc" href="../">Alt joc: <b>Întrebarea greșită</b></a></footer>
   </div>
-  <div id="end"></div>
+  <div id="halt"><h1>Pauză</h1><p>Continuați de pe orice telefon.</p></div>
+  <div id="over"></div>
 </div>
 
 <!-- Telefonul -->
 <main id="phone" hidden>
   <section id="p-join">
-    <div class="joinart" aria-hidden="true"></div>
-    <h1>Bloc<br>cu bloc</h1>
+    <div class="crew"></div>
+    <h1>Bloc cu bloc</h1>
     <form id="joinform" novalidate>
       <div id="codebox"><label for="codein">Codul de pe televizor</label>
       <input id="codein" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="0000" enterkeyhint="next"></div>
@@ -81,32 +72,17 @@
 
   <section id="p-lobby">
     <h2 id="lobtitle"></h2>
-    <p>Alege-ți pionul.</p>
+    <p id="lobnote"></p>
     <div id="toks"></div>
-    <fieldset id="lens"><legend>Cât jucați?</legend><div class="seg"></div></fieldset>
-    <div id="rule"></div>
+    <div class="grow"></div>
+    <button class="link" id="opts"></button>
     <button class="main" id="start"></button>
-    <div class="robots"><button class="link" id="robot"></button><button class="link" id="robot2" hidden>Încă unul</button></div>
-    <details class="rules"><summary>Regulile, pe scurt</summary>
-      <ul>
-        <li>La început aruncă toți. Cine dă cel mai mult pornește primul.</li>
-        <li>Arunci zarurile spre televizor. La dublă mai dai o dată, iar a treia dublă la rând te duce la închisoare.</li>
-        <li>De fiecare dată când treci pe la Start, iei 200 de lei.</li>
-        <li>Ajungi pe ceva liber? Cumperi. Dacă nu vrei, se face licitație pentru toți.</li>
-        <li>Ajungi la altcineva? Plătești chirie. Dacă are toată grupa de culoare, chiria e dublă.</li>
-        <li>Cu toată grupa ridici etaje, pe rând: patru etaje, apoi hotel. Aici se câștigă jocul.</li>
-        <li>Banca are doar 32 de etaje și 12 hoteluri. Când se termină, aștepți să vândă cineva.</li>
-        <li>Îți lipsește o carte dintr-o grupă? Propune un schimb, oricând.</li>
-        <li>N-ai bani? Vinzi etaje pe jumătate de preț sau amanetezi. Dacă tot nu ajunge, dai faliment.</li>
-        <li>Câștigă ultimul care rămâne în joc sau, la final de timp, cine are averea mai mare.</li>
-      </ul>
-    </details>
   </section>
 
   <section id="p-play">
     <header id="me"></header>
     <div id="act"></div>
-    <nav id="mine"></nav>
+    <nav id="nav"></nav>
   </section>
 
   <section id="p-final" class="mid"></section>
@@ -114,7 +90,21 @@
   <div id="pop" hidden></div>
 </main>
 
+<template id="rules">
+  <ul>
+    <li>La început aruncă toți zarurile. Cine dă cel mai mult pornește primul.</li>
+    <li>La dublă mai arunci o dată. A treia dublă la rând te duce la închisoare.</li>
+    <li>De fiecare dată când treci pe la Start, iei 200 de lei.</li>
+    <li>Ajungi pe ceva liber? Cumperi. Dacă nu vrei, se face licitație pentru toți.</li>
+    <li>Ajungi la altcineva? Plătești chirie. Dacă are toată grupa de culoare, chiria e dublă.</li>
+    <li>Cu toată grupa construiești, pe rând: patru case, apoi hotel. Aici se câștigă jocul.</li>
+    <li>Banca are doar 32 de case și 12 hoteluri. Când se termină, aștepți să vândă cineva.</li>
+    <li>Îți lipsește ceva dintr-o grupă? Propune un schimb, oricând.</li>
+    <li>N-ai bani? Vinzi case la jumătate de preț sau amanetezi. Dacă tot nu ajunge, dai faliment.</li>
+    <li>Câștigă ultimul care rămâne în joc sau, la final de timp, cine are averea mai mare.</li>
+  </ul>
+</template>
 <p id="net" role="status" hidden></p>
-<script src="app.js?v=055745f9"></script>
+<script src="app.js?v=b69223bf"></script>
 </body>
 </html>

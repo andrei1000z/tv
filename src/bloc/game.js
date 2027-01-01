@@ -1,9 +1,9 @@
 // Regulile. Rulează pe televizor; telefoanele trimit doar ce apasă fiecare. Fiecare moment al jocului e un „pas” (S.st):
 // unii pași țin un timp fix, cât durează animația, apoi trec singuri mai departe; alții așteaptă pe cineva.
-import { BAIL, CELL, DECKS, EXTRA, FLATS, FLOORS, GROUP, GROUPS, HOME, HOTELS, POT, RAIL, RAILS, SIZE, START, TILES, TOP, TRIES, UTIL, UTILS } from "./board.js";
+import { BAIL, CELL, DECKS, GROUP, GROUPS, HOME, HOTELS, HOUSES, POT, RAIL, RAILS, SIZE, START, TILES, TOP, TRIES, UTIL, UTILS } from "./board.js";
 
-export const MIN = 2, MAX = 8, VER = 3, LENGTHS = [30, 60, 90, 0];
-export const HOP = 210;
+export const MIN = 2, MAX = 8, VER = 4, LENGTHS = [30, 60, 90, 0];
+export const HOP = 200;
 const clean = (x, n) => typeof x === "string" ? x.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\ufeff]/g, "").replace(/\s+/g, " ").trim().slice(0, n) : "";
 const int = x => typeof x === "number" && isFinite(x) ? Math.floor(x) : NaN, sum = (a, f) => a.reduce((n, x) => n + f(x), 0), pos = x => Math.max(0, int(x) || 0);
 const BOTS = ["Robotel", "Tanti Tuța", "Nea Gigi", "Domnul Popa", "Doamna Ionescu", "Vecinul", "Administratorul"];
@@ -17,28 +17,28 @@ export const mates = t => TILES[t].t === "hood" ? GROUP[TILES[t].g] : TILES[t].t
 export const count = (S, id, t) => mates(t).filter(x => has(S, id, x)).length;
 export const full = (S, id, g) => GROUP[g].every(t => has(S, id, t));
 export const floorCost = t => GROUPS[TILES[t].g].f;
-// Chiria de acum; la facturi e de câte ori se înmulțesc zarurile. l = cu câte etaje (dacă nu spui, câte are)
+// Chiria de acum; la facturi e de câte ori se înmulțesc zarurile. l = cu câte case (dacă nu spui, câte are)
 export const price = (S, t, l) => {
   const T = TILES[t], o = S.own[t]; if (!o) return 0;
   if (T.t === "rail") return RAIL[count(S, o[0], t)];
   if (T.t === "util") return UTIL[count(S, o[0], t)];
   const k = l == null ? o[1] : l; return k ? T.r[k] : T.r[0] * (full(S, o[0], T.g) ? 2 : 1);
 };
-// Câte etaje și câte hoteluri mai are banca. Un hotel dă înapoi cele patru etaje de sub el.
-export const supply = S => { let f = FLOORS, h = HOTELS; Object.keys(S.own).forEach(t => { const l = S.own[t][1]; if (l === TOP) h--; else f -= l; }); return [Math.max(0, f), Math.max(0, h)]; };
-// Se construiește doar cu toată grupa, nimic amanetat, și pe rând: niciun cartier nu sare cu două etaje peste altul
+// Câte case și câte hoteluri mai are banca. Un hotel dă înapoi cele patru case de dinaintea lui.
+export const supply = S => { let f = HOUSES, h = HOTELS; Object.keys(S.own).forEach(t => { const l = S.own[t][1]; if (l === TOP) h--; else f -= l; }); return [Math.max(0, f), Math.max(0, h)]; };
+// Se construiește doar cu toată grupa, nimic amanetat, și pe rând: niciun cartier nu sare cu două case peste altul
 export const mayBuild = (S, id, t) => { const o = S.own[t], T = TILES[t]; return !!o && o[0] === id && T.t === "hood" && o[1] < TOP && full(S, id, T.g) && GROUP[T.g].every(x => !S.own[x][2] && S.own[x][1] >= o[1]); };
 export const canBuild = (S, id, t) => mayBuild(S, id, t) && supply(S)[S.own[t][1] === TOP - 1 ? 1 : 0] > 0;
-// Ce se ridică dacă cere un etaj peste toată grupa: cartierele rămase jos, câte îi ajung băncii
+// Ce se ridică dacă cere câte o casă în toată grupa: cartierele rămase jos, câte îi ajung băncii
 export const nextUp = (S, g) => { const low = Math.min(...GROUP[g].map(t => S.own[t][1])); return low === TOP ? [] : GROUP[g].filter(t => S.own[t][1] === low).slice(0, supply(S)[low === TOP - 1 ? 1 : 0]); };
 export const canSell = (S, id, t) => { const o = S.own[t], T = TILES[t]; return !!o && o[0] === id && o[1] > 0 && GROUP[T.g].every(x => S.own[x][1] <= o[1]); };
-// Amanetul și schimburile merg numai dacă grupa n-are niciun etaj
+// Amanetul și schimburile merg numai dacă grupa n-are nicio casă
 export const bare = (S, t) => TILES[t].t !== "hood" || GROUP[TILES[t].g].every(x => !S.own[x] || !S.own[x][1]);
 export const canPawn = (S, id, t) => { const o = S.own[t]; return !!o && o[0] === id && !o[2] && bare(S, t); };
 export const pawnSum = t => TILES[t].p / 2, redeemSum = t => Math.round(TILES[t].p * .55);
 const built = (S, t) => S.own[t][1] ? S.own[t][1] * floorCost(t) : 0;
 export const wealth = (S, id) => cash(S, id) + sum(ownedBy(S, id), t => (S.own[t][2] ? TILES[t].p / 2 : TILES[t].p) + built(S, t));
-// Cât ar putea strânge dacă vinde etajele și amanetează tot
+// Cât ar putea strânge dacă vinde casele și amanetează tot
 export const worthNow = (S, id) => cash(S, id) + sum(ownedBy(S, id), t => built(S, t) / 2 + (S.own[t][2] ? 0 : pawnSum(t)));
 
 export class Game {
@@ -74,35 +74,35 @@ export class Game {
     const X = this.X, n = this.now(); if (this.S.ph === "play") this.shelf();
     this.S.st = { id: ++X.sid, t, ...data };
     X.then = then || null; X.at = then ? n + ms : 0; X.open = then ? 0 : n + (ms || 0);
-    X.due = then ? 0 : n + (ms || 0) + ({ bid: 1e9, first: 14000, more: 25000, debt: 120000, bill: 7000 }[t] || 50000); X.bot = 0;
+    X.due = then ? 0 : n + (ms || 0) + ({ bid: 1e9, first: 14000, more: 18000, debt: 120000, bill: 7000 }[t] || 50000); X.bot = 0;
     this.change();
   }
-  // banca anunță când etajele sunt pe terminate, când s-au terminat și când apar din nou
-  shelf() { const X = this.X, f = supply(this.S)[0], was = X.left == null ? FLOORS : X.left; X.left = f; if (!f && was) this.tell("dry", {}); else if (f && !was) this.tell("wet", { n: f }); else if (f <= 6 && was > 6) this.tell("few", { n: f }); }
+  // banca anunță când casele sunt pe terminate, când s-au terminat și când apar din nou
+  shelf() { const X = this.X, f = supply(this.S)[0], was = X.left == null ? HOUSES : X.left; X.left = f; if (!f && was) this.tell("dry", {}); else if (f && !was) this.tell("wet", { n: f }); else if (f <= 6 && was > 6) this.tell("few", { n: f }); }
   tell(t, data) { const S = this.S; S.news = [...S.news, { id: ++this.X.nid, t, ...data }].slice(-8); }
   begin() {
     const S = this.S, X = this.X;
-    X.deck = [[], []]; X.st = {}; X.t0 = this.now(); X.end = S.len ? X.t0 + S.len * 60000 : 0; X.hist = []; X.ask = {}; X.rest = {}; X.hits = {}; X.inc = {}; X.peak = null; X.left = FLOORS;
+    X.deck = [[], []]; X.st = {}; X.t0 = this.now(); X.end = S.len ? X.t0 + S.len * 60000 : 0; X.hist = []; X.ask = {}; X.rest = {}; X.hits = {}; X.inc = {}; X.peak = null; X.left = HOUSES;
     S.ph = "play"; S.own = {}; S.pot = POT; S.round = 1; S.last = 0; S.offers = []; S.news = []; S.rank = S.ti = S.line = S.best = null; S.pause = null; S.turn = null;
     S.pl.forEach(p => { p.m = START; p.at = 0; p.q = 0; p.out = 0; p.c = 0; });
-    this.note(); this.step("open", {}, 3100, S.qk ? "gift" : "throws");
+    this.note(); this.step("open", {}, 2300, S.qk ? "gift" : "throws");
   }
   // Startul rapid: fiecare primește două proprietăți la întâmplare și plătește prețul lor. Nimeni nu pornește cu o grupă întreagă.
   gift() {
     const S = this.S, all = TILES.map((T, t) => T.p ? [this.rnd(), t] : null).filter(Boolean).sort((a, b) => a[0] - b[0]).map(x => x[1]);
     const g = S.pl.map(p => { const a = all.pop(); let k = all.length - 1; while (k > 0 && mates(all[k]).length === 2 && mates(a).indexOf(all[k]) >= 0) k--; const b = all.splice(k, 1)[0]; [a, b].forEach(t => { S.own[t] = [p.i, 0, 0]; p.m -= TILES[t].p; this.stat(p.i).buy++; }); return [p.i, a, b]; });
-    this.step("gift", { g }, 1500 + g.length * 620, "throws");
+    this.step("gift", { g }, 1300 + g.length * 520, "throws");
   }
   // Cine începe: aruncă toți deodată; la egalitate mai aruncă doar cei cu cel mai mult
   throws() { this.X.think = {}; this.step("first", { in: this.S.pl.map(p => p.i), r: {}, n: 0 }, 500); }
   toss(p) {
     const st = this.S.st, X = this.X, d = () => 1 + Math.floor(this.rnd() * 6); if (st.in.indexOf(p.i) < 0 || st.r[p.i]) return;
-    st.r[p.i] = [d(), d()]; if (st.in.every(i => st.r[i])) { X.then = "order"; X.at = this.now() + 2100; } this.change();
+    st.r[p.i] = [d(), d()]; if (st.in.every(i => st.r[i])) { X.then = "order"; X.at = this.now() + 2000; } this.change();
   }
   order() {
     const S = this.S, st = S.st, v = i => st.r[i][0] + st.r[i][1], top = Math.max(...st.in.map(v)), w = st.in.filter(i => v(i) === top);
     if (w.length > 1) { this.X.think = {}; return this.step("first", { in: w, r: {}, n: st.n + 1 }, 500); }
-    S.turn = this.X.first = w[0]; this.step("begins", { p: w[0] }, 2100, "start");
+    S.turn = this.X.first = w[0]; this.step("begins", { p: w[0] }, 1700, "start");
   }
   // averile de la începutul fiecărei ture, pentru graficul de la final
   note() { this.X.hist.push(this.S.pl.map(p => p.out ? 0 : wealth(this.S, p.i))); }
@@ -110,7 +110,7 @@ export class Game {
   roll(cell) {
     const d = () => 1 + Math.floor(this.rnd() * 6), a = d(), b = d(), X = this.X;
     X.dice = [a, b]; X.cell = cell ? 1 : 0; if (!cell && a === b) X.dbl++;
-    this.step("dice", { p: this.S.turn, a, b, cell: X.cell, n: a === b ? X.dbl : 0 }, 2000, "go");
+    this.step("dice", { p: this.S.turn, a, b, cell: X.cell, n: a === b ? X.dbl : 0 }, a === b ? 1900 : 1650, "go");
   }
   go() {
     const X = this.X, p = this.me, [a, b] = X.dice;
@@ -127,31 +127,27 @@ export class Game {
   walk(n) {
     const p = this.me, from = p.at, gift = n > 0 && from + n >= SIZE ? HOME : 0;
     p.at = (from + n + SIZE) % SIZE; p.m += gift; if (gift) this.stat(p.i).lap++;
-    this.step("move", { p: p.i, from, n, home: gift }, Math.abs(n) * HOP * (Math.abs(n) > 12 ? .55 : 1) + 520, "land");
+    this.step("move", { p: p.i, from, n, home: gift }, Math.abs(n) * HOP * (Math.abs(n) > 12 ? .55 : 1) + 430, "land");
   }
   land() {
     const S = this.S, X = this.X, p = this.me, t = p.at, T = TILES[t], o = S.own[t], twice = X.twice ? 2 : 1; X.twice = 0; X.hits[t] = (X.hits[t] || 0) + 1;
-    if (T.t === "start") return this.step("home", { p: p.i }, 1300, "done");
+    if (T.t === "start") return this.step("home", { p: p.i }, 1200, "done");
     if (T.t === "jail") return this.step("visit", { p: p.i }, 1300, "done");
-    if (T.t === "park") { if (!S.pk) return this.step("park", { p: p.i, sum: 0 }, 1500, "done"); const x = S.pot; p.m += x; S.pot = POT; this.stat(p.i).pot += x; return this.step("park", { p: p.i, sum: x }, 3600, "done"); }
-    if (T.t === "control") return this.step("control", { p: p.i }, 2300, "arrest");
+    if (T.t === "park") { if (!S.pk) return this.step("park", { p: p.i, sum: 0 }, 1500, "done"); const x = S.pot; p.m += x; S.pot = POT; this.stat(p.i).pot += x; return this.step("park", { p: p.i, sum: x }, 3000, "done"); }
+    if (T.t === "control") return this.step("control", { p: p.i }, 1600, "arrest");
     if (T.t === "card") return this.draw(T.d);
     if (T.t === "tax") return this.bill(t, T.sum);
     if (!o) return this.step("buy", { p: p.i, tile: t }, 500);
-    if (o[0] === p.i) return this.step("mine", { p: p.i, tile: t }, 1100, "done");
+    if (o[0] === p.i) return this.step("mine", { p: p.i, tile: t }, 1300, "done");
     if (o[2]) return this.step("idle", { p: p.i, tile: t }, 1700, "done");
     this.bill(t, price(S, t) * (T.t === "util" ? X.dice[0] + X.dice[1] : 1) * twice);
   }
   arrest() { const p = this.me; p.at = CELL; p.q = TRIES; this.stat(p.i).jail++; this.X.dbl = 0; this.X.dice = [1, 2]; this.step("sent", { p: p.i }, 1900, "done"); }
-  // Chitanța: suma împărțită pe rânduri, să se vadă pentru ce plătești. Cine plătește o poate grăbi de pe telefon.
+  // Ce are de plătit pentru locul unde a ajuns. Cine plătește o poate grăbi de pe telefon.
   bill(t, total) {
-    const S = this.S, T = TILES[t], o = S.own[t], pick = a => a[Math.floor(this.rnd() * a.length)];
-    let names = T.t === "hood" ? [FLATS[o[1]], pick(T.items), pick(EXTRA)] : T.items.slice();
-    if (total < 10) names = names.slice(0, 2);
-    const parts = names.map((_, i) => i ? Math.max(1, Math.round(total * (.08 + this.rnd() * .2))) : 0);
-    parts[0] = total - parts.reduce((a, b) => a + b, 0);
+    const S = this.S, o = S.own[t];
     this.X.owe = { p: S.turn, o: o ? o[0] : null, sum: total, pot: o ? 0 : 1, why: o ? "rent" : "tax", tile: t };
-    this.step("bill", { p: S.turn, o: o ? o[0] : null, tile: t, sum: total, l: o ? o[1] : 0, rows: names.map((n, i) => [n, parts[i]]) }, 500);
+    this.step("bill", { p: S.turn, o: o ? o[0] : null, tile: t, sum: total, l: o ? o[1] : 0 }, 500);
   }
   // Plătește ce datorează; dacă n-are destul, jocul așteaptă să strângă banii
   settle() {
@@ -170,7 +166,7 @@ export class Game {
     if (q) { q.m += left; q.c += p.c; this.stat(q.i).got += left; } else if (S.pk) S.pot += left;
     p.m = 0; p.c = 0; p.q = 0; p.out = S.pl.filter(x => x.out).length + 1; X.owe = null; X.dbl = 0; X.dice = [1, 2];
     S.offers = S.offers.filter(o => o.a !== p.i && o.b !== p.i);
-    this.step("bust", { p: p.i, o: w.o || null, sum: left, got: q ? own : [] }, 5200, "done");
+    this.step("bust", { p: p.i, o: w.o || null, sum: left, got: q ? own : [] }, 4400, "done");
     if (q) { this.sets(q.i, own); this.change(); }
   }
   done() {
@@ -273,7 +269,7 @@ export class Game {
     if (!p) return this.step("nobody", { tile: st.tile }, 1700, "done");
     p.m -= st.top; this.stat(p.i).bid++; this.give(p, st.tile, st.top, 1);
   }
-  give(p, t, x, bid) { this.S.own[t] = [p.i, 0, 0]; this.stat(p.i).buy++; this.step("sold", { p: p.i, tile: t, sum: x, bid: bid || 0 }, 2500, "done"); this.sets(p.i, [t]); this.change(); }
+  give(p, t, x, bid) { this.S.own[t] = [p.i, 0, 0]; this.stat(p.i).buy++; this.step("sold", { p: p.i, tile: t, sum: x, bid: bid || 0 }, 2200, "done"); this.sets(p.i, [t]); this.change(); }
   // cineva tocmai a întregit o grupă?
   sets(id, ts) { const seen = []; ts.forEach(t => { const T = TILES[t]; if (T.t === "hood" && seen.indexOf(T.g) < 0 && full(this.S, id, T.g)) { seen.push(T.g); this.tell("set", { p: id, g: T.g }); } }); }
 

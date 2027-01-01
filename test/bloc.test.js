@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game, bare, canPawn, mates, nextUp, ownedBy, price, supply } from "../src/bloc/game.js";
-import { BAIL, CELL, DECKS, FACTS, FLOORS, GROUP, GROUPS, HOME, HOTELS, POT, RAILS, SETS, SIZE, START, TILES, TOP, UTILS } from "../src/bloc/board.js";
+import { BAIL, CELL, DECKS, FACTS, GROUP, GROUPS, HOME, HOTELS, HOUSES, POT, RAILS, SETS, SIZE, START, TILES, TOP, UTILS, PARK } from "../src/bloc/board.js";
+import { ICONS } from "../src/bloc/icons.js";
+const CTRL = TILES.findIndex(T => T.t === "control");
 
 const seeded = seed => { let s = seed * 7919 + 17; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 5; i++) r(); return r; };
 // o masă cu ceas simulat; fiecare jucător „apasă” prin aceleași mesaje ca telefonul
@@ -21,17 +23,17 @@ const sane = g => {
   const S = g.S, live = S.pl.filter(p => !p.out).map(p => p.i);
   S.pl.forEach(p => { assert.ok(Number.isInteger(p.m) && p.m >= 0, `${p.n} are ${p.m}`); assert.ok(p.at >= 0 && p.at < SIZE); assert.ok(p.c >= 0 && p.q >= 0 && p.q <= 3); });
   Object.keys(S.own).forEach(t => { const [o, l, a] = S.own[t]; assert.ok(live.includes(o)); assert.ok(l >= 0 && l <= TOP); assert.ok(!(a && l)); assert.ok(TILES[t].p); });
-  // etajele cresc uniform și doar în grupe întregi, neamanetate
-  GROUP.forEach((ts, g) => { const l = ts.map(t => S.own[t] ? S.own[t][1] : 0), top = Math.max(...l); if (top) { assert.ok(ts.every(t => S.own[t] && S.own[t][0] === S.own[ts[0]][0]), "etaje fără grupă întreagă"); assert.ok(top - Math.min(...l) <= 1, "etaje neuniforme " + l); } });
+  // casele cresc uniform și doar în grupe întregi, neamanetate
+  GROUP.forEach((ts, g) => { const l = ts.map(t => S.own[t] ? S.own[t][1] : 0), top = Math.max(...l); if (top) { assert.ok(ts.every(t => S.own[t] && S.own[t][0] === S.own[ts[0]][0]), "case fără grupă întreagă"); assert.ok(top - Math.min(...l) <= 1, "case neuniforme " + l); } });
   assert.ok(S.pot >= 0); const l = Object.values(S.own).map(o => o[1]); assert.ok(l.filter(x => x === TOP).length <= HOTELS, "prea multe hoteluri");
 };
 
 test("tabla: 40 de căsuțe, 22 de cartiere în opt grupe, legături, facturi, cărți", () => {
   assert.equal(SIZE, 40); assert.deepEqual(GROUP.map(g => g.length), [2, 3, 3, 3, 3, 3, 3, 2]); assert.equal(RAILS.length, 4); assert.equal(UTILS.length, 2); assert.equal(SETS.length, 10);
-  assert.equal(TILES[CELL].t, "jail"); assert.equal(TILES[20].t, "park"); assert.equal(TILES[30].t, "control");
-  const buy = TILES.filter(T => T.p); assert.equal(buy.length, 28); assert.equal(new Set(buy.map(T => T.n)).size, 28); buy.forEach(T => { assert.equal(T.items.length, 3); assert.equal(T.p % 2, 0); assert.ok(FACTS[T.id] && FACTS[T.id].length < 66, "fără poveste: " + T.n); }); assert.equal(Object.keys(FACTS).length, 28);
+  assert.equal(TILES[CELL].t, "jail"); assert.equal(TILES[PARK].t, "park"); assert.equal(TILES[CTRL].t, "control");
+  const buy = TILES.filter(T => T.p); assert.equal(buy.length, 28); assert.equal(new Set(buy.map(T => T.n)).size, 28); buy.forEach(T => { assert.equal(T.p % 2, 0); assert.ok(FACTS[T.id] && FACTS[T.id].length < 66, "fără poveste: " + T.n); }); assert.equal(Object.keys(FACTS).length, 28);
   TILES.filter(T => T.r).forEach(T => { assert.equal(T.r.length, TOP + 1); T.r.forEach((x, i) => assert.ok(!i || x > T.r[i - 1] * 1.1, T.n)); }); GROUPS.forEach(g => assert.equal(g.f % 2, 0));
-  DECKS.forEach(d => { assert.ok(d.length >= 16); d.forEach(L => assert.ok(Object.keys(L).length >= 2, L.s)); }); assert.equal(new Set(DECKS.flat().map(L => L.s)).size, DECKS.flat().length);
+  TILES.forEach(T => assert.ok(T.t === "hood" || ICONS[T.id], "fără pictogramă: " + T.n)); DECKS.forEach(d => { assert.ok(d.length >= 16); d.forEach(L => assert.ok(Object.keys(L).length >= 2, L.s)); }); assert.equal(new Set(DECKS.flat().map(L => L.s)).size, DECKS.flat().length);
 });
 
 test("cine începe: aruncă toți deodată, la egalitate mai aruncă doar cei din frunte", () => {
@@ -49,11 +51,11 @@ test("startul rapid: câte două proprietăți plătite, fără grupă întreag�
   const m = table(["Ana", "Dan"]); m.g.S.qk = 1; m.go(); m.g.finish(); m.say("Ana", { t: "again" }); assert.equal(m.g.S.qk, 1, "regula rămâne pentru jocul următor");
 });
 
-test("banca are 32 de etaje și 12 hoteluri: când se termină, aștepți", () => {
-  const m = table(["Ana", "Dan"]), { g } = m; m.go(); const S = g.S, B = (i, t) => m.say(i, { t: "build", x: t }); g.p("Ana").m = g.p("Dan").m = 20000; assert.deepEqual(supply(S), [FLOORS, HOTELS]);
+test("banca are 32 de case și 12 hoteluri: când se termină, aștepți", () => {
+  const m = table(["Ana", "Dan"]), { g } = m; m.go(); const S = g.S, B = (i, t) => m.say(i, { t: "build", x: t }); g.p("Ana").m = g.p("Dan").m = 20000; assert.deepEqual(supply(S), [HOUSES, HOTELS]);
   [0, 1, 2, 3].forEach(k => GROUP[k].forEach(t => { S.own[t] = ["Ana", 0, 0]; })); [4, 5].forEach(k => GROUP[k].forEach(t => { S.own[t] = ["Dan", 0, 0]; })); for (let k = 0; k < 4; k++) [1, 2].forEach(x => m.say("Ana", { t: "raise", x })); assert.deepEqual(supply(S), [8, 12]);
   m.say("Dan", { t: "raise", x: 4 }); m.say("Dan", { t: "raise", x: 4 }); assert.deepEqual(supply(S), [2, 12]); assert.ok(S.news.some(n => n.t === "few")); assert.equal(nextUp(S, 5).length, 2); m.say("Dan", { t: "raise", x: 5 }); assert.deepEqual(GROUP[5].map(t => S.own[t][1]), [1, 1, 0], "atâtea câte au mai rămas"); assert.deepEqual(supply(S), [0, 12]); assert.ok(S.news.some(n => n.t === "dry"));
-  const d = g.p("Dan").m; B("Dan", GROUP[5][2]); B("Ana", GROUP[3][0]); assert.equal(g.p("Dan").m, d); assert.equal(S.own[GROUP[3][0]][1], 0); B("Ana", GROUP[1][0]); assert.equal(S.own[GROUP[1][0]][1], TOP, "hotelul se poate, și eliberează patru etaje"); assert.deepEqual(supply(S), [4, 11]); assert.ok(g.S.news.some(n => n.t === "wet"));
+  const d = g.p("Dan").m; B("Dan", GROUP[5][2]); B("Ana", GROUP[3][0]); assert.equal(g.p("Dan").m, d); assert.equal(S.own[GROUP[3][0]][1], 0); B("Ana", GROUP[1][0]); assert.equal(S.own[GROUP[1][0]][1], TOP, "hotelul se poate, și eliberează patru case"); assert.deepEqual(supply(S), [4, 11]); assert.ok(g.S.news.some(n => n.t === "wet"));
   B("Dan", GROUP[5][2]); assert.equal(S.own[GROUP[5][2]][1], 1); for (let k = 0; k < 3; k++) m.say("Dan", { t: "raise", x: 5 }); assert.deepEqual(supply(S), [0, 11]); m.say("Ana", { t: "sell", x: GROUP[1][0] }); assert.equal(S.own[GROUP[1][0]][1], 4, "de vândut se poate oricând"); sane(g);
 });
 
@@ -65,24 +67,24 @@ test("o tură: zaruri, cumpărat, dublă, chirie plătită de pe telefon, bani d
   const m = table(["Ana", "Dan"]), { g } = m; m.go(); m.say("Dan", { t: "roll" }); assert.equal(g.S.st.t, "roll"); g.p("Ana").at = 35; m.dice(4, 4); m.say("Ana", { t: "roll" }); assert.deepEqual([g.S.st.a, g.S.st.b], [4, 4]);
   m.until(() => g.S.st.t === "buy"); assert.equal(g.p("Ana").at, 3); assert.equal(g.p("Ana").m, START + HOME); m.say("Ana", { t: "buy", x: 1, k: g.S.st.id }); assert.deepEqual(g.S.own[3], ["Ana", 0, 0]);
   m.until(() => g.S.st.t === "roll"); assert.equal(g.S.turn, "Ana", "dublă: mai dă o dată"); assert.equal(g.S.st.again, 1);
-  const a = g.p("Ana").m; m.put("Dan", 3); assert.equal(g.S.st.t, "bill"); assert.equal(g.S.st.sum, 5); assert.equal(g.S.st.rows.reduce((n, r) => n + r[1], 0), 5);
+  const a = g.p("Ana").m; m.put("Dan", 3); assert.equal(g.S.st.t, "bill"); assert.equal(g.S.st.sum, 5);
   m.say("Ana", { t: "pay", k: g.S.st.id }); assert.equal(g.S.st.t, "bill", "nu plătește altcineva"); m.say("Dan", { t: "pay", k: g.S.st.id }); assert.equal(g.S.st.t, "paid"); assert.equal(g.p("Ana").m, a + 5); assert.equal(g.p("Dan").m, START - 5);
   m.put("Dan", 3); m.until(() => g.S.st.t === "paid", 9000); // dacă uită, se plătește singur
 });
 
-test("chiria: grupă întreagă dublează, etajele, legăturile, facturile, amanetul", () => {
+test("chiria: grupă întreagă dublează, casele, legăturile, facturile, amanetul", () => {
   const m = table(["Ana", "Dan"]), { g } = m; m.go(); const S = g.S; S.own[1] = ["Ana", 0, 0]; assert.equal(price(S, 1), 4); S.own[3] = ["Ana", 0, 0]; assert.equal(price(S, 1), 8); S.own[1][1] = 2; assert.equal(price(S, 1), TILES[1].r[2]); assert.equal(price(S, 3), 10);
   S.own[5] = ["Ana", 0, 0]; assert.equal(price(S, 5), 25); S.own[15] = ["Ana", 0, 0]; S.own[25] = ["Ana", 0, 0]; assert.equal(price(S, 5), 100); S.own[35] = ["Ana", 0, 0]; assert.equal(price(S, 35), 200);
-  S.own[12] = ["Ana", 0, 0]; m.put("Dan", 12, 3, 4); assert.equal(g.S.st.sum, 28); S.own[28] = ["Ana", 0, 0]; m.put("Dan", 28, 3, 4); assert.equal(g.S.st.sum, 70);
+  S.own[11] = ["Ana", 0, 0]; m.put("Dan", 11, 3, 4); assert.equal(g.S.st.sum, 28); S.own[28] = ["Ana", 0, 0]; m.put("Dan", 28, 3, 4); assert.equal(g.S.st.sum, 70);
   S.own[5][2] = 1; m.put("Dan", 5); assert.equal(g.S.st.t, "idle"); m.put("Ana", 15); assert.equal(g.S.st.t, "mine");
 });
 
-test("etajele: doar cu toată grupa, pe rând, cu tot cu hotel; vinzi tot pe rând", () => {
+test("casele: doar cu toată grupa, pe rând, cu tot cu hotel; vinzi tot pe rând", () => {
   const m = table(["Ana", "Dan"]), { g } = m; m.go(); const S = g.S, B = t => m.say("Ana", { t: "build", x: t }); g.p("Ana").m = 9000;
   S.own[6] = ["Ana", 0, 0]; S.own[8] = ["Ana", 0, 0]; B(6); assert.equal(S.own[6][1], 0); S.own[9] = ["Dan", 0, 0]; B(6); assert.equal(S.own[6][1], 0); S.own[9] = ["Ana", 0, 1]; B(6); assert.equal(S.own[6][1], 0, "grupă cu amanet");
   S.own[9][2] = 0; B(6); B(6); assert.equal(S.own[6][1], 1, "pe rând"); B(8); B(9); B(6); assert.equal(S.own[6][1], 2); assert.ok(!canPawn(S, "Ana", 8)); assert.ok(!bare(S, 9));
   m.say("Ana", { t: "sell", x: 8 }); assert.equal(S.own[8][1], 1, "se vinde întâi cel mai înalt"); m.say("Ana", { t: "sell", x: 6 }); assert.equal(S.own[6][1], 1);
-  for (let k = 0; k < 9; k++) m.say("Ana", { t: "raise", x: 1 }); assert.deepEqual([6, 8, 9].map(t => S.own[t][1]), [5, 5, 5]); assert.equal(price(S, 9), 640); const spent = 9000 - g.p("Ana").m; assert.equal(spent, 15 * 60 + 30, "15 etaje plus jumătatea pierdută la vânzare"); sane(g);
+  for (let k = 0; k < 9; k++) m.say("Ana", { t: "raise", x: 1 }); assert.deepEqual([6, 8, 9].map(t => S.own[t][1]), [5, 5, 5]); assert.equal(price(S, 9), 640); const spent = 9000 - g.p("Ana").m; assert.equal(spent, 15 * 60 + 30, "15 case plus jumătatea pierdută la vânzare"); sane(g);
 });
 
 test("închisoarea: trei duble, plată, carte, dublă și trei încercări", () => {
@@ -90,15 +92,15 @@ test("închisoarea: trei duble, plată, carte, dublă și trei încercări", () 
   m.until(() => g.S.st.t === "roll" && g.S.turn === "Dan"); const jail = () => { g.S.turn = "Ana"; g.p("Ana").at = CELL; g.p("Ana").q = 3; g.start(); assert.equal(g.S.st.t, "jail"); };
   jail(); m.say("Ana", { t: "bail", x: "card" }); assert.equal(g.S.st.t, "jail", "n-are carte"); m.say("Ana", { t: "bail", x: "pay" }); assert.equal(g.p("Ana").m, money - BAIL); m.until(() => g.S.st.t === "roll"); assert.equal(g.p("Ana").q, 0);
   jail(); g.p("Ana").c = 1; m.say("Ana", { t: "bail", x: "card" }); assert.equal(g.p("Ana").c, 0); m.until(() => g.S.st.t === "roll");
-  jail(); m.dice(2, 2); m.say("Ana", { t: "bail", x: "dice" }); m.until(() => g.S.st.t === "move"); assert.equal(g.p("Ana").at, 14); assert.equal(g.p("Ana").q, 0); m.until(() => g.S.st.t === "buy"); m.say("Ana", { t: "buy", x: 1 }); m.until(() => g.S.st.t === "roll"); assert.equal(g.S.turn, "Dan", "dubla din închisoare nu mai dă o tură");
+  jail(); m.dice(1, 1); m.say("Ana", { t: "bail", x: "dice" }); m.until(() => g.S.st.t === "move"); assert.equal(g.p("Ana").at, CELL + 2); assert.equal(g.p("Ana").q, 0); m.until(() => g.S.st.t === "buy"); m.say("Ana", { t: "buy", x: 1 }); m.until(() => g.S.st.t === "roll"); assert.equal(g.S.turn, "Dan", "dubla din închisoare nu mai dă o tură");
   jail(); const q = g.p("Ana").m; for (let k = 2; k >= 1; k--) { m.dice(1, 2); m.say("Ana", { t: "bail", x: "dice" }); m.until(() => g.S.st.t === "stay"); assert.equal(g.p("Ana").q, k); g.S.turn = "Ana"; g.start(); }
-  m.dice(1, 2); m.say("Ana", { t: "bail", x: "dice" }); m.until(() => g.S.st.t === "move"); assert.equal(g.p("Ana").m, q - BAIL, "a treia oară plătește și pleacă"); assert.equal(g.p("Ana").at, 13);
-  m.put("Ana", 30); m.until(() => g.S.st.t === "sent"); assert.equal(g.p("Ana").q, 3);
+  m.dice(1, 2); m.say("Ana", { t: "bail", x: "dice" }); m.until(() => g.S.st.t === "move"); assert.equal(g.p("Ana").m, q - BAIL, "a treia oară plătește și pleacă"); assert.equal(g.p("Ana").at, CELL + 3);
+  m.put("Ana", CTRL); m.until(() => g.S.st.t === "sent"); assert.equal(g.p("Ana").q, 3);
 });
 
 test("parcarea strânge taxele; fără regula asta, nu", () => {
-  const m = table(["Ana", "Dan"]), { g } = m; m.go(); m.put("Ana", 4); m.say("Ana", { t: "pay" }); assert.equal(g.S.pot, POT + 200); m.put("Dan", 20); assert.equal(g.p("Dan").m, START + POT + 200); assert.equal(g.S.pot, POT);
-  g.S.pk = 0; m.put("Ana", 38); m.say("Ana", { t: "pay" }); assert.equal(g.S.pot, POT); const d = g.p("Dan").m; m.put("Dan", 20); assert.equal(g.p("Dan").m, d); assert.equal(g.S.st.sum, 0);
+  const m = table(["Ana", "Dan"]), { g } = m; m.go(); m.put("Ana", 4); m.say("Ana", { t: "pay" }); assert.equal(g.S.pot, POT + 200); m.put("Dan", PARK); assert.equal(g.p("Dan").m, START + POT + 200); assert.equal(g.S.pot, POT);
+  g.S.pk = 0; m.put("Ana", 38); m.say("Ana", { t: "pay" }); assert.equal(g.S.pot, POT); const d = g.p("Dan").m; m.put("Dan", PARK); assert.equal(g.p("Dan").m, d); assert.equal(g.S.st.sum, 0);
 });
 
 test("aceeași apăsare sosită de mai multe ori contează o dată", () => {
@@ -113,12 +115,12 @@ test("licitația: câștigă cine dă mai mult, cine se lasă nu mai poate, grup
   m.put("Ana", 1); m.say("Ana", { t: "buy", x: 0 }); ["Ana", "Dan", "Ema"].forEach(i => m.say(i, { t: "fold" })); m.until(() => g.S.st.t === "nobody"); assert.ok(!g.S.own[1]);
 });
 
-test("schimbul: cu acordul celuilalt, doar cu ce are fiecare, nu din grupe cu etaje", () => {
+test("schimbul: cu acordul celuilalt, doar cu ce are fiecare, nu din grupe cu case", () => {
   const m = table(["Ana", "Dan"]), { g } = m; m.go(); const S = g.S; S.own[1] = ["Ana", 0, 0]; S.own[3] = ["Dan", 0, 0]; S.own[5] = ["Dan", 0, 1]; g.p("Dan").c = 1;
   m.say("Ana", { t: "offer", to: "Dan", dm: 99999, dt: [], cm: 0, ct: [3] }); assert.equal(S.offers.length, 0); m.say("Ana", { t: "offer", to: "Dan", dm: 10, dt: [5], cm: 0, ct: [3] }); assert.equal(S.offers.length, 0); m.say("Ana", { t: "offer", to: "Dan", dm: 10, dc: 1, dt: [], cm: 0, ct: [3] }); assert.equal(S.offers.length, 0);
   m.say("Ana", { t: "offer", to: "Dan", dm: 300, dt: [], cm: 0, ct: [3, 5], cc: 1 }); assert.equal(g.S.offers.length, 1); const o = g.S.offers[0]; m.say("Ana", { t: "deal", x: o.id, yes: 1 }); assert.equal(g.S.offers.length, 1, "nu-și acceptă singur oferta");
   m.say("Dan", { t: "deal", x: o.id, yes: 1 }); assert.deepEqual([S.own[3][0], S.own[5]], ["Ana", ["Ana", 0, 1]]); assert.equal(g.p("Ana").m, START - 300); assert.equal(g.p("Dan").m, START + 300); assert.deepEqual([g.p("Ana").c, g.p("Dan").c], [1, 0]); assert.ok(g.S.news.some(n => n.t === "set" && n.p === "Ana"));
-  m.say("Ana", { t: "raise", x: 0 }); m.say("Dan", { t: "offer", to: "Ana", dm: 900, dt: [], cm: 0, ct: [1] }); assert.equal(g.S.offers.length, 0, "grupa are etaje");
+  m.say("Ana", { t: "raise", x: 0 }); m.say("Dan", { t: "offer", to: "Ana", dm: 900, dt: [], cm: 0, ct: [1] }); assert.equal(g.S.offers.length, 0, "grupa are case");
   m.say("Ana", { t: "offer", to: "Dan", dm: 20, dt: [5], cm: 0, ct: [] }); assert.equal(g.S.offers.length, 1); m.run(95000); assert.equal(g.S.offers.length, 0, "oferta fără răspuns expiră");
 });
 
