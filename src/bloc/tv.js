@@ -149,7 +149,7 @@ function table() {
   seats.forEach((c, i) => { if (!P(i)) { c.e.remove(); seats.delete(i); } });
 }
 // Cine a câștigat serile trecute, la televizorul ăsta
-const evenings = () => disk.get("bloc-seri") || { w: {} }, wins = n => (evenings().w[n.toLowerCase()] || [0, 0])[1];
+const evenings = () => { const v = disk.get("bloc-seri"); return v && Array.isArray(v.l) ? v : { l: [] }; }, champ = (V, n) => V.l.find(x => x[0].toLowerCase() === n.toLowerCase()), wins = n => (champ(evenings(), n) || [0, 0])[1];
 // Banii urcă și coboară numărând
 function money(id, to) {
   const c = seats.get(id); if (!c) return; const from = shown[id]; if (from === to && c.v.textContent) return; shown[id] = to; cancelAnimationFrame(c.raf); c.v.classList.toggle("lots", to >= 10000); c.v.classList.toggle("more", to >= 1000);
@@ -366,9 +366,9 @@ function final() {
 // Recordurile partidei și cine a câștigat serile trecute
 function records(R) {
   const B = S.best || {}, e = make("ul", "recs"), li = (a, b) => { const x = make("li"); x.append(make("span", "", a), make("b", "", b)); e.append(x); }, V = evenings(), first = P(R[0].i), now = game.X.t0;
-  if (now && V.last !== now) { const k = first.n.toLowerCase(); V.w[k] = [first.n, (V.w[k] ? V.w[k][1] : 0) + 1]; V.last = now; disk.set("bloc-seri", V); }
+  if (now && V.last !== now) { const c = champ(V, first.n); if (c) c[1]++; else V.l.push([first.n, 1]); V.last = now; disk.set("bloc-seri", V); }
   if (B.peak) li("Cea mai mare chirie", `${lei(B.peak[1])}, la ${brief(B.peak[0])}`); if (B.cash) li("Cel mai bănos loc", `${brief(B.cash[0])}, ${lei(B.cash[1])}`); if (B.hot && B.hot[1] > 2) li("Cel mai călcat loc", `${brief(B.hot[0])}, de ${many(B.hot[1], "oară", "ori")}`);
-  const top = Object.keys(V.w).map(k => V.w[k]).sort((a, b) => b[1] - a[1]); if (top.reduce((s, x) => s + x[1], 0) > 1) li("Victorii până azi", top.slice(0, 3).map(x => `${x[0]} ${x[1]}`).join(", "));
+  const top = V.l.slice().sort((a, b) => b[1] - a[1]); if (top.reduce((s, x) => s + x[1], 0) > 1) li("Victorii până azi", top.slice(0, 3).map(x => `${x[0]} ${x[1]}`).join(", "));
   return e;
 }
 // Cum au crescut averile, tură cu tură
