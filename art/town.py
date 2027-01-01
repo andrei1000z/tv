@@ -1,4 +1,4 @@
-# Orășelul: tava, strada, parcul din mijloc și obiectele de la colțuri. Clădirile vin separat, peste.
+# Lucrurile din oraș: oameni, copaci, felinare, monumente, casa mamei, controlul
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 from shops import *
@@ -51,6 +51,10 @@ def arc(x, y, k=1):
             for d in (.125, .245): cyl(.014, .34, s * d, -.112, .05, "#fff8ea", b=.002, seg=14)
         cyl(.005, .16, 0, 0, .54, "#8a93a6", b=.001)
         for i, c in enumerate(("#1f4fb5", "#ffd400", "#d8212d")): box(.035, .006, .07, .02 + i * .035, 0, .625, c, b=.001)
+def gable(w, h, d, x, y, z, c):
+    bm = bmesh.new(); a = [bm.verts.new((sx * w / 2, sy * d / 2, 0)) for sy in (-1, 1) for sx in (-1, 1)]; t = [bm.verts.new((0, sy * d / 2, h)) for sy in (-1, 1)]
+    for f in ((a[0], a[1], t[0]), (a[3], a[2], t[1]), (a[0], t[0], t[1], a[2]), (a[1], a[3], t[1], t[0]), (a[0], a[2], a[3], a[1])): bm.faces.new(f)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); finish(bm, M(c), Matrix.Translation((x, y, z)), soft=False)
 def ateneu(x, y, k=1):
     with at(x, y, 0, k=k):
         st, rf = "#f3e7d0", "#8fa39b"; box(.95, .62, .03, 0, 0, 0, "#dcd2bf", b=.01)
@@ -60,7 +64,7 @@ def ateneu(x, y, k=1):
         for s in (-1, 1): box(.2, .36, .22, s * .36, .08, .03, st, b=.01); box(.22, .38, .02, s * .36, .08, .25, "#dcd2bf", b=.005)
         box(.44, .16, .025, 0, -.22, .03, "#dcd2bf", b=.004)
         for i in range(6): cyl(.018, .2, -.18 + i * .072, -.25, .055, "#fff8ea", b=.003, seg=18)
-        box(.46, .17, .025, 0, -.21, .255, "#dcd2bf", b=.005); ext([(-.23, 0), (.23, 0), (0, .1)], .17, 0, -.21, .28, st, b=.005)
+        box(.46, .17, .025, 0, -.21, .255, "#dcd2bf", b=.005); gable(.46, .1, .17, 0, -.21, .28, st)
 def taxi(x, y, rz=0, k=1):
     with at(x, y, 0, rz=rz, k=k):
         car("#ffc21f"); box(.1, .05, .04, -.015, 0, .235, "#ffffff", b=.01, emit=.5)
@@ -102,59 +106,3 @@ def counter(x, y):
         box(.62, .3, .16, 0, .1, .6, "#2463b0", b=.02); word("GHIȘEU", .14, 0, -.055, .685, "#ffffff", d=.01, b=.001, wide=.52)
         for s in (-1, 1): box(.03, .03, .6, s * .28, .2, 0, "#8a5a33", b=.006)
         with at(-.08, .13, .22): ball(.05, 0, 0, .2, "#f2c49b"); ball(.054, 0, .014, .215, "#a8a8b3"); ring(.018, .004, -.02, -.05, .2, "#2c3140", rx=90, seg=20, sub=8); ring(.018, .004, .022, -.05, .2, "#2c3140", rx=90, seg=20, sub=8)
-
-TABLE = "#56102a"
-GRASS, GRASS2, WALK, ROAD, TRAY = "#79bd68", "#6db35d", "#efe3cf", "#4b4760", "#b5743f"
-def build():
-    box(60, 40, .2, 5.5, 8, -.55, TABLE, b=0, rough=.8)
-    slab(rrect(-.86, -.34, 11.86, 7.3, .42), -.35, .33, TRAY, b=.03, rough=.6)
-    slab(rrect(-.84, -.32, 11.84, 7.28, .4), -.05, .05, GRASS, b=.012, rough=.95)
-    slab(rrect(-.05, -.05, 11.05, 6.05, .16), -.03, .035, WALK, b=.008, rough=.9)
-    slab(rrect(0, 0, 11, 6, .12), -.02, .03, ROAD, b=.004, rough=.9)
-    slab(rrect(1.0, 1.0, 10.0, 5.0, .1), -.01, .03, WALK, b=.006, rough=.9)
-    slab(rrect(1.04, 2.02, 9.96, 4.96, .1), 0, .032, GRASS, b=.006, rough=.95)
-    slab(rrect(1.0, 6.0, 10.0, 7.02, .05), -.02, .04, WALK, b=.006, rough=.9)
-    for cx, cy, rx, ry, sd in ((5.6, 3.3, .9, .4, 1), (9.2, 3.0, .6, .5, 2), (1.6, 3.2, .45, .5, 5), (5.5, 4.4, 2.6, .25, 7)): slab(blob(cx, cy, rx, ry, sd), .001, .0325, GRASS2, b=.001, rough=.95)
-    # lacul, cu barcă, lebede și insulă
-    slab(blob(3.35, 3.5, 1.5, .62, 3), .0, .04, "#f3e2b5", b=.006, rough=1); slab(blob(3.35, 3.5, 1.4, .54, 3), .005, .04, "#38b6dc", b=.004, rough=.06, coat=1)
-    with at(2.85, 3.5, .05):
-        ext([(-.17, .07), (.17, .07), (.11, 0), (-.11, 0)], .13, c="#e2374b", b=.012); cyl(.008, .34, 0, 0, .03, "#8a5a33"); ext([(.012, 0), (.17, .02), (.012, .27)], .008, 0, 0, .08, "#ffffff", b=.001)
-    with at(4.05, 3.55, .04, k=.5): i_lebada(0)
-    with at(3.55, 3.72, .04, k=.36): i_lebada(0)
-    # piațeta cu fântână
-    slab(blob(6.95, 3.45, .85, .5, 9), .0, .038, "#f3e2b5", b=.006, rough=1)
-    with at(6.95, 3.45, .03):
-        cyl(.3, .1, c="#dfe4ec", b=.02); cyl(.25, .09, z=.02, c="#38bfe0", rough=.05, coat=1); cyl(.045, .2, z=.08, c="#dfe4ec"); cyl(.13, .035, z=.27, c="#dfe4ec", r2=.15); cyl(.125, .02, z=.294, c="#8fe3f7", rough=.05)
-        for i in range(10):
-            a = i * math.pi / 5
-            for j in range(4): ball(.014, (.09 + j * .04) * math.cos(a), (.09 + j * .04) * math.sin(a), .33 - j * j * .02, "#e8fbff", seg=10, rough=.1)
-    for x, y, rz in ((6.3, 3.25, 20), (7.6, 3.2, -20)):
-        with at(x, y, .03, rz=rz): box(.28, .09, .02, 0, 0, .07, "#b0713a", b=.006); box(.28, .02, .07, 0, .045, .1, "#b0713a", b=.006); box(.02, .08, .07, -.1, 0, 0, "#3a3f55", b=.003); box(.02, .08, .07, .1, 0, 0, "#3a3f55", b=.003)
-    person(6.45, 3.62, "#39a0ed"); person(7.5, 3.7, "#ffc857", "#c9762e"); person(7.63, 3.66, "#e2374b", k=.7); person(5.0, 3.35, "#4fa557", "#2b2b33"); person(5.15, 3.42, "#b39cf0", "#8a4a2a")
-    word("BLOC CU BLOC", .5, 5.35, 4.55, .22, "#fff6e6", d=.15, b=.008, font="fat")
-    arc(1.72, 4.12, 1.12); ateneu(8.85, 3.95, 1.12)
-    for x, y, k, t in ((1.22, 4.66, .8, 0), (1.3, 3.3, .95, 0), (1.45, 2.6, 1, 1), (2.35, 4.66, .85, 2), (7.95, 4.65, .8, 2), (9.72, 4.6, .9, 0), (9.65, 3.5, .9, 1), (9.3, 3.0, 1, 0), (8.45, 3.05, .8, 2), (5.55, 3.0, .9, 2), (5.35, 2.7, 1, 0), (4.75, 2.65, .95, 1), (6.0, 2.5, 1, 0), (2.4, 2.5, 1, 0), (3.6, 2.5, 1, 1), (4.2, 2.6, .9, 2), (7.1, 2.5, 1, 1), (8.1, 2.5, .9, 0), (5.55, 3.75, .8, 0), (2.2, 4.0, .55, 0), (1.25, 4.05, .5, 0)): tree(x, y, k, t)
-    for x, y in ((6.0, 4.05), (7.75, 3.95), (4.95, 3.9), (1.95, 3.35)): lamp(x, y)
-    rnd = random.Random(11)
-    for i in range(80):
-        x, y = 1.2 + rnd.random() * 8.6, 2.2 + rnd.random() * 2.7
-        if ((x - 3.35) / 1.65) ** 2 + ((y - 3.5) / .75) ** 2 < 1 or ((x - 6.95) / 1.0) ** 2 + ((y - 3.45) / .65) ** 2 < 1 or 4.25 < y < 4.8 and 2.7 < x < 8.0 or abs(x - 8.85) < .6 and abs(y - 3.95) < .5 or abs(x - 1.72) < .45 and abs(y - 4.12) < .3: continue
-        ball(.018, x, y, .045, ["#ffffff", "#ffd75e", "#ff8fb3", "#b39cf0"][i % 4], seg=10)
-    # colțurile și laturile
-    home(-.43, .5, 1.0)
-    counter(11.43, .62); person(11.2, .22, "#e2374b", "#2b2b33"); person(11.4, .1, "#ffc857", "#8a4a2a"); person(11.58, -.02, "#4fa557", "#d9d9df")
-    for n, x, y in (("covrigi", 11.43, 1.66), ("shaorma", 11.43, 4.55), ("gogosi", -.43, 4.55)):
-        with at(x, y, 0, k=.72): shops.KIOSKS[n](0)
-    banana(11.43, 2.72); metro(11.43, 3.62); banana(-.43, 3.66); metro(-.43, 2.66); banana(-.43, 1.62)
-    wheel(10.55, 6.5); barrier(.45, 6.5)
-    for x, y, k, t in ((-.5, 5.55, .95, 0), (-.5, 6.3, 1, 1), (11.5, 5.6, .95, 2), (11.45, 6.5, 1, 0), (-.25, 6.95, .9, 2), (11.2, 6.98, .9, 1), (.95, 7.1, .8, 0), (10.02, 7.1, .8, 2)): tree(x, y, k, t)
-    for x in (1.0, 4.0, 7.0, 10.0): lamp(x, 6.07)
-if __name__ == "__main__":
-    px = int(sys.argv[1]); spp = int(sys.argv[2]); out = sys.argv[3]; lv = sys.argv[4] if len(sys.argv) > 4 else ""
-    fresh(int(12.8 * px), int(7.2 * px), 5.5, 2.3, samples=spp, clear=False, px=px); build()
-    if lv:
-        names = list(shops.SHOPS)
-        for i, n in enumerate(names):
-            l = int(lv[i % len(lv)])
-            with at(*((i + 1.5, 1.45) if i < 9 else (9.5 - (i - 9), 6.45))): shops.SHOPS[n](l)
-    t = time.time(); shoot(out); print("secunde", round(time.time() - t, 1))

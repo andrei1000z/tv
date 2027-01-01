@@ -1,7 +1,7 @@
 # Trusa de construit: forme simple cu muchii rotunjite, materiale, cameră, lumină. 1 unitate = o căsuță de pe tablă.
 import bpy, bmesh, math, os, json
 from mathutils import Matrix, Vector
-PHI = math.radians(35); SIN, COS = math.sin(PHI), math.cos(PHI)
+PHI = math.radians(41); SIN, COS = math.sin(PHI), math.cos(PHI)
 PX = 225  # pixeli pe unitate
 HERE = os.path.dirname(os.path.abspath(__file__))
 STACK = [Matrix.Identity(4)]
