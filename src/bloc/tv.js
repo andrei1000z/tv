@@ -151,13 +151,13 @@ function squeeze(c) {
   E.forEach(([e, f]) => { const w = tight ? c.b.offsetWidth + c.s.offsetWidth * 1.3 : e.offsetWidth; if (w > W) e._w = f * Math.max(.5, W / w - .015); else e._w = 0; }); E.forEach(([e]) => { if (e._w) e.style.fontSize = e._w.toFixed(3) + "em"; });
 }
 function table() {
-  const end = S.ph === "final", order = end ? S.rank.map(r => r.i) : S.pl.map(p => p.i), n = order.length, room = H - 2 * (MY + th + LANE) - 2.6, h = Math.min(end ? 7.4 : 6.8, room / n * .92), tight = h < 5, gap = Math.min(1, room / n * .08), top = (room - n * h - (n - 1) * gap) / 2, Y = k => `translateY(${(top + k * (h + gap)).toFixed(2)}rem)`, first = S.st.t === "first" || S.st.t === "begins";
+  const end = S.ph === "final", order = end ? S.rank.map(r => r.i) : S.pl.map(p => p.i), n = order.length, room = H - 2 * (MY + th + LANE) - 2.6, h = Math.min(end ? 7.4 : 6.8, room / n * .92), tight = h < 5, gap = Math.min(1, room / n * .08), top = (room - n * h - (n - 1) * gap) / 2, Y = k => `translateY(${(top + k * (h + gap)).toFixed(2)}rem)`, first = S.st.t === "first" || S.st.t === "begins", lit = S.ph !== "play" ? null : S.st.t === "bid" ? S.st.by : S.turn; // la licitație, pastila merge la cine conduce
   $("rows").style.setProperty("--h", h.toFixed(3)); $("rows").className = tight ? "tight" : "";
   S.pl.forEach(p => {
     let c = rows.get(p.i); const k = order.indexOf(p.i);
     if (!c) { const e = make("div", "row"), b = make("div", "nm"), v = make("strong"); b.append(make("b"), make("span")); e.append(b, v); $("rows").append(e); c = { e, b: b.firstChild, s: b.lastChild, v, k: -1 }; rows.set(p.i, c); c.e.style.transform = Y(k); if (born < 200 && S.round > 1) play("join"); }
     if (c.k !== p.k) { c.k = p.k; if (c.d) c.d.remove(); c.d = disc(p.k); c.e.insertBefore(c.d, c.e.firstChild); dress(c.e, p.k); }
-    c.e.style.transform = Y(k); text(c.b, p.n); c.e.classList.toggle("on", S.ph === "play" && S.turn === p.i && !p.out); c.e.classList.toggle("off", !p.on); c.e.classList.toggle("out", !!p.out); c.e.classList.toggle("pass", S.st.t === "bid" && S.st.in.indexOf(p.i) < 0);
+    c.e.style.transform = Y(k); text(c.b, p.n); c.e.classList.toggle("on", lit === p.i && !p.out); c.e.classList.toggle("off", !p.on); c.e.classList.toggle("out", !!p.out); c.e.classList.toggle("pass", S.st.t === "bid" && S.st.in.indexOf(p.i) < 0);
     const note = end ? S.ti[p.i] : p.q ? (tight ? "închis" : "la închisoare") : !p.on ? (tight ? "plecat" : "a plecat") : ""; text(c.s, note); c.e.classList.toggle("sub", !!note);
     if (end) return;
     if (first && S.ph === "play") { const r = S.st.r ? S.st.r[p.i] : c.r; if (S.st.t === "first" && S.st.in.indexOf(p.i) < 0) c.r = null; if (S.st.t === "first") throwIn(c, r, S.st.in.indexOf(p.i) >= 0); return; }
@@ -165,7 +165,7 @@ function table() {
     if (p.out) { c.v.className = "word"; text(c.v, "faliment"); } else { c.v.className = ""; money(p.i, p.m - (hold[p.i] || 0)); }
   });
   rows.forEach((c, i) => { if (!P(i)) { c.e.remove(); rows.delete(i); } else squeeze(c); });
-  const cur = P(S.turn), k = end ? 0 : S.ph === "play" && cur && !cur.out ? order.indexOf(S.turn) : -1, o = $("on"); o.classList.toggle("hide", k < 0); if (k >= 0) { o.style.setProperty("--h", h.toFixed(3)); o.style.transform = Y(k); dress(o, P(order[k]).k); if (end) rows.get(order[0]).e.classList.add("on"); }
+  const cur = lit && P(lit), k = end ? 0 : cur && !cur.out ? order.indexOf(lit) : -1, o = $("on"); o.classList.toggle("hide", k < 0); if (k >= 0) { o.style.setProperty("--h", h.toFixed(3)); o.style.transform = Y(k); dress(o, P(order[k]).k); if (end) rows.get(order[0]).e.classList.add("on"); }
 }
 // La „cine începe”, în dreptul fiecăruia apar zarurile lui
 function throwIn(c, r, inn) {
