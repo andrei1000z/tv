@@ -3,14 +3,14 @@
 const SERVERS = window.TV_SERVERS || ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"];
 const enc = new TextEncoder(), dec = new TextDecoder();
 const rid = () => Math.random().toString(36).slice(2, 10);
-export const join = parts => {
+const join = parts => {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let at = 0;
   for (const p of parts) { out.set(p, at); at += p.length; }
   return out;
 };
-export const text = s => { const b = enc.encode(s); return join([[b.length >> 8, b.length & 255], b]); };
-export const packet = (type, ...parts) => {
+const text = s => { const b = enc.encode(s); return join([[b.length >> 8, b.length & 255], b]); };
+const packet = (type, ...parts) => {
   const body = join(parts), len = [];
   let n = body.length;
   do { len.push((n % 128) | (n > 127 ? 128 : 0)); n >>= 7; } while (n);
