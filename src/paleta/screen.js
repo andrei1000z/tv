@@ -16,7 +16,7 @@ tab.set("paleta-code", code); text($("addr"), base.replace(/^https?:\/\//, "").r
 const grid = (() => { const q = qrcode(0, "L"); q.addData(url); q.make(); const n = q.getModuleCount(); return Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => q.isDark(i, j))); })();
 
 let scene;
-try { scene = new Scene($("stage")); } catch (e) { text($("head"), "Browserul ăsta nu poate desena în 3D."); text($("lead"), "Încearcă în Chrome, Edge, Firefox sau Safari, la zi."); $("manual").hidden = true; throw e; }
+try { scene = new Scene($("stage")); } catch (e) { text($("head"), "Browserul ăsta nu poate desena jocul."); text($("lead"), "Încearcă în Chrome, Edge, Firefox sau Safari, la zi."); $("manual").hidden = true; throw e; }
 
 // mode: lobby (aștept telefonul), pick (alege nivelul), play
 let mode = "lobby", paused = false, ready = 0, intro = 0, lost = 0, level = clamp(disk.get("paleta-level") ?? 1, 0, 2), cam = false, quiet = false, mouse = null, saved = null, resume = false, hits = 0, served = 0;
@@ -84,7 +84,7 @@ let sayTimer;
 function say(a, b = "", ms = 0, end) { text($("say1"), a); text($("say2"), b); $("say").className = "on" + (end ? " end" : ""); clearTimeout(sayTimer); if (ms) sayTimer = setTimeout(hush, ms); }
 function hush() { $("say").classList.remove("on"); clearTimeout(sayTimer); }
 function lobby() {
-  const L = $("lobby"), on = mode !== "play"; L.classList.toggle("off", !on); L.classList.toggle("linked", mode === "pick");
+  const L = $("lobby"), on = mode !== "play"; L.classList.toggle("off", !on); if (!on) return; L.classList.toggle("linked", mode === "pick");
   text($("head"), mode === "pick" ? "Alege nivelul pe telefon." : saved ? "Telefonul s-a deconectat." : "Scanează paleta cu telefonul.");
   text($("lead"), saved ? "Redeschide pagina pe telefon sau scanează din nou. Scorul rămâne." : "De aici încolo, telefonul e paleta ta.");
 }

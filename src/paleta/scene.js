@@ -1,6 +1,7 @@
 // Ce se vede: sala dintr-o singură culoare, masa, paletele, mingea și scorul pictat pe perete.
 import * as T from "three";
 import { HL, HW, NET, R, TOP } from "./physics.js";
+import { Flat } from "./flat.js";
 
 const V = (x, y, z) => new T.Vector3(x, y, z), col = c => new T.Color(c), lerp = (a, b, k) => a + (b - a) * k;
 const ease = k => k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k);
@@ -68,7 +69,7 @@ function makeEyes(color) {
 
 export class Scene {
   constructor(canvas, { pixel = Math.min(devicePixelRatio || 1, 2) } = {}) {
-    const r = this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    let r; try { r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }); } catch (e) { r = new Flat(canvas, this); } this.r = r;
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1;
     this.pixel = pixel; this.q = 1; this.s = new T.Scene(); this.cam = new T.PerspectiveCamera(38, 16 / 9, .05, 40);
     this.fov = 38;
