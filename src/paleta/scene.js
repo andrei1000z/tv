@@ -121,7 +121,7 @@ export class Scene {
   }
   // Scorul de pe perete: cifrele se rostogolesc când se schimbă
   score(font) {
-    const mk = (w, h, px, x, y) => { const c = document.createElement("canvas"); c.width = px; c.height = Math.round(px * h / w); const t = new T.CanvasTexture(c); t.anisotropy = 4; const mat = new T.MeshStandardMaterial({ alphaMap: t, transparent: true, roughness: 1, depthWrite: false }), m = new T.Mesh(new T.PlaneGeometry(w, h), mat); m.position.set(x, y, BACK + .012); m.receiveShadow = true; this.s.add(m); return { c, t, mat, m, font, a: "", b: "", u: 1 }; };
+    const mk = (w, h, px, x, y) => { const c = document.createElement("canvas"); c.width = px; c.height = Math.round(px * h / w); const t = new T.CanvasTexture(c); t.anisotropy = 4; const mat = new T.MeshStandardMaterial({ alphaMap: t, transparent: true, opacity: 0, roughness: 1, depthWrite: false }), m = new T.Mesh(new T.PlaneGeometry(w, h), mat); m.position.set(x, y, BACK + .012); m.receiveShadow = true; this.s.add(m); return { c, t, mat, m, font, a: "", b: "", u: 1 }; };
     this.digits = [mk(2.1, 1.3, 896, -2, 1.98), mk(2.1, 1.3, 896, 2, 1.98), mk(1.3, .52, 512, 0, 2.1), mk(1.2, .2, 512, -2, 1.16), mk(1.2, .2, 512, 2, 1.16)];
     this.write(3, "Tu", true); this.write(4, "Botul", true); this.server = new T.Mesh(new T.CircleGeometry(.055, 40), new T.MeshStandardMaterial({ color: "#fff", roughness: 1, emissive: "#fff", emissiveIntensity: .25, transparent: true })); this.server.position.set(-2, 1.16, BACK + .02); this.s.add(this.server); this.serverAt = 0; this.paint(1);
   }

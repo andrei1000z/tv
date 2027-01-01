@@ -1,6 +1,7 @@
-// Legătura dintre telefon și ecran. Cele două se găsesc prin serverele MQTT din net.js, apoi vorbesc direct (WebRTC),
-// fără ocol, ca mișcarea să ajungă pe ecran în câteva milisecunde. Dacă rețeaua nu lasă legătura directă, mesajele merg tot prin servere.
-import { Net } from "../net.js";
+// Legătura dintre telefon și ecran. Cele două se găsesc prin trei servere publice deodată (două MQTT din net.js și PeerJS),
+// apoi vorbesc direct (WebRTC), fără ocol, ca mișcarea să ajungă pe ecran în câteva milisecunde.
+// Dacă rețeaua nu lasă legătura directă, mișcarea merge prin serverele MQTT.
+import { Net, packet, text } from "../net.js";
 
 const ICE = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }];
 const LETTERS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -26,13 +27,54 @@ export function unpack(b) {
   return { n: d.getUint16(0), ms: d.getUint16(2), q: q.map(x => x / l), p: take(12, 3, 5000), v: take(18, 3, 1500), w: take(24, 3, 600) };
 }
 
+// A treia cale, pe portul 443, ca orice pagină web: merge și unde celelalte porturi sunt închise.
+// Duce aceleași mesaje criptate, dar numai prezentările, nu și mișcarea. Are aceeași formă ca legăturile din net.js.
+const PEER = window.PEER_SERVER || "wss://0.peerjs.com/peerjs";
+class Door {
+  constructor(net, me, to) { this.net = net; this.me = me; this.to = new Map(to ? [[to, Infinity]] : []); this.slow = true; this.wait = 600; this.open(); }
+  open() {
+    clearTimeout(this.timer); this.drop(); this.last = Date.now(); let ws;
+    try { ws = new WebSocket(`${PEER}?key=peerjs&id=${this.me}&token=${newCode()}&version=1.5.4`); } catch (e) { return this.later(); }
+    this.ws = ws; ws.onclose = ws.onerror = () => { if (ws === this.ws) { this.drop(); this.later(); } };
+    ws.onmessage = e => {
+      let m; if (ws !== this.ws) return; this.last = Date.now(); try { m = JSON.parse(e.data); } catch (x) { return; }
+      if (m.type === "OPEN") { this.up = true; this.wait = 600; clearTimeout(this.timer); this.net.changed(); }
+      else if (m.type === "ID-TAKEN" || m.type === "ERROR") { this.drop(); this.later(); }
+      else if (m.payload && typeof m.payload.p === "string") {
+        if (this.to.get(m.src) !== Infinity) this.to.set(m.src, Date.now());
+        const b = Uint8Array.from(atob(m.payload.p), c => c.charCodeAt(0)); let i = 1; while (b[i] & 128) i++; i++; const n = b[i] << 8 | b[i + 1];
+        this.net.receive(new TextDecoder().decode(b.subarray(i + 2, i + 2 + n)), b.slice(i + 2 + n));
+      }
+    };
+    this.timer = setTimeout(() => { if (!this.up) { this.drop(); this.later(); } }, 8000);
+  }
+  drop() { const was = this.up, ws = this.ws; this.up = false; this.ws = null; if (ws) { ws.onmessage = ws.onclose = ws.onerror = null; try { ws.close(); } catch (e) {} } if (was) this.net.changed(); }
+  later() { clearTimeout(this.timer); if (this.net.closed) return; this.timer = setTimeout(() => this.open(), this.wait); this.wait = Math.min(this.wait * 2, 15000); }
+  write(data) {
+    if (!this.up || !this.ws || this.ws.readyState !== 1) return;
+    if (data[0] !== 0x30) { this.last = Date.now(); return this.ws.send('{"type":"HEARTBEAT"}'); }
+    const p = btoa(String.fromCharCode(...data)); for (const [dst, t] of this.to) { if (Date.now() - t > 30000) this.to.delete(dst); else this.ws.send(JSON.stringify({ type: "CANDIDATE", dst, payload: { p } })); }
+  }
+}
+class Wire extends Net {
+  // mișcarea (quick) nu trece pe la PeerJS
+  async send(sub, data, quick) {
+    if (!this.key || this.closed) return;
+    const iv = crypto.getRandomValues(new Uint8Array(12)), body = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, this.key, new TextEncoder().encode(JSON.stringify([this.me + ++this.n, data]))), p = packet(0x30, text(this.base + sub), iv, new Uint8Array(body));
+    for (const l of this.links) if (!quick || !l.slow) l.write(p);
+  }
+}
+
 class Base {
   constructor(mine, theirs, on) {
     this.mine = mine; this.theirs = theirs; this.on = on; this.id = newCode(); this.heard = 0; this.direct = false; this.closed = false; this.queue = [];
-    this.net = new Net({ game: "paleta", onData: (s, m) => s === mine && m && this.signal(m), onChange: up => this.netChanged(up) });
+    this.net = new Wire({ game: "paleta", onData: (s, m) => s === mine && m && this.signal(m), onChange: up => this.netChanged(up) });
   }
-  async open(code) { this.code = code; await this.net.start(await harden(code), [this.mine]); }
-  post(m) { return this.net.send(this.theirs, m); }
+  async open(code) {
+    await this.net.start(await harden(code), [this.mine]); if (this.closed) return;
+    const room = "paleta-" + this.net.base.split("/")[1]; this.net.links.push(this.mine === "s" ? new Door(this.net, room + "-s") : new Door(this.net, room + "-p-" + this.id, room + "-s"));
+  }
+  post(m, quick) { return this.net.send(this.theirs, m, quick); }
   netChanged() {}
   // canalele: „sure” ajung mereu și în ordine, „fast” contează doar ultima
   wire(pc, sure, fast) {
@@ -128,7 +170,7 @@ export class PhoneLink extends Base {
     if (this.direct && this.fast.readyState === "open") { if (this.fast.bufferedAmount < 2000) { try { this.fast.send(b); } catch (e) {} } return; }
     // prin servere ajunge mai rar, ca să nu le încarce
     if (now() - this.lastPose < 36 || !this.net.up) return;
-    this.lastPose = now(); this.post({ k: "q", id: this.id, q: btoa(String.fromCharCode(...new Uint8Array(b))) });
+    this.lastPose = now(); this.post({ k: "q", id: this.id, q: btoa(String.fromCharCode(...new Uint8Array(b))) }, true);
   }
   // Telefonul s-a trezit: totul poate fi mort fără să știe
   wake() { if (now() - this.heard > 2500) { this.triedAt = 0; this.tries = 0; this.drop(); this.net.wake(); } }

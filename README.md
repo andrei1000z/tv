@@ -58,7 +58,7 @@ Dacă paleta nu mai stă drept, ții degetul apăsat pe telefon și se recentrea
 
 **Cum știe ecranul unde e paleta.** Rotația vine de la giroscop, la 360°. Locul se calculează din accelerometru: mișcările iuți se adună, iar poziția brațului, dedusă din rotație, ține paleta să nu plutească. E o estimare, nu o măsurătoare. Pe telefoanele Android cu ARCore există și „Urmărire cu camera”: telefonul își vede mișcarea prin cameră, iar paleta se mută exact cât muți mâna. Imaginea nu pleacă din telefon.
 
-**Cum ajunge mișcarea pe ecran.** Telefonul și ecranul se găsesc prin serverele MQTT, apoi vorbesc direct (WebRTC), de 60 de ori pe secundă. Merge cel mai bine cu amândouă pe același Wi-Fi. Dacă rețeaua nu lasă legătura directă, mișcarea trece prin servere, cu o mică întârziere.
+**Cum ajunge mișcarea pe ecran.** Telefonul și ecranul se găsesc prin trei servere publice deodată (două MQTT și PeerJS), apoi vorbesc direct (WebRTC), de 60 de ori pe secundă. Merge cel mai bine cu amândouă pe același Wi-Fi. Dacă rețeaua nu lasă legătura directă, mișcarea trece prin serverele MQTT, cu o mică întârziere.
 
 ## Cum funcționează
 
