@@ -53,7 +53,7 @@ async function begin(k) {
   const asks = ["DeviceMotionEvent", "DeviceOrientationEvent"].map(n => window[n]).filter(E => E && E.requestPermission).map(E => E.requestPermission().catch(() => "denied"));
   const root = document.documentElement;
   if ($("lensin").checked && !lens) { try { lens = await see(phone, (p, q, t, sure) => { if (sure) pose.camera(p, q, t); if (t - sendMotion > .05) { pose.relax = !!S.r; push(t); } }, () => { lens = null; link.send({ c: "cam", v: 0 }); }); } catch (e) { lens = null; $("lensin").checked = false; } }
-  else if (!asks.length && root.requestFullscreen && !document.fullscreenElement) root.requestFullscreen({ navigationUI: "hide" }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock("portrait")).catch(() => {});
+  else if (root.requestFullscreen && !document.fullscreenElement) root.requestFullscreen({ navigationUI: "hide" }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock("portrait")).catch(() => {});
   if ((await Promise.all(asks)).some(r => r !== "granted")) return dead("Jocul are nevoie de mișcarea telefonului.", "Închide fila, scanează codul din nou și apasă Permite când te întreabă.");
   listen(); awake(); step = "hold"; holdAt = now(); steady = 0; paint(k); tell({ c: "start", l: k, cam: !!lens }, s => s.ph !== "pick" && s.lv === k); refresh(); requestAnimationFrame(gauge);
 }

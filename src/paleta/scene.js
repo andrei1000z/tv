@@ -70,6 +70,8 @@ function makeEyes(color) {
 export class Scene {
   constructor(canvas, { pixel = Math.min(devicePixelRatio || 1, 2) } = {}) {
     let r; try { r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }); } catch (e) { r = new Flat(canvas, this); } this.r = r; this.canvas = canvas;
+    // placa video a renunțat: dacă nu-și revine repede, desenăm plat
+    canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); this.lost = setTimeout(() => this.flatten(), 1500); }); canvas.addEventListener("webglcontextrestored", () => clearTimeout(this.lost));
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1;
     this.pixel = pixel; this.q = 1; this.s = new T.Scene(); this.cam = new T.PerspectiveCamera(38, 16 / 9, .05, 40);
     this.fov = 38;
@@ -184,7 +186,7 @@ export class Scene {
     if (this.digits) { const half = Math.tan(this.fov * Math.PI / 360) * a * 7, x = Math.min(2.05, half - .75); [[0, -1], [1, 1], [3, -1], [4, 1]].forEach(([i, k]) => { this.digits[i].m.position.x = k * x; }); this.wide = x; }
   }
   // placa video nu face față nici la rezoluție mică: trece pe desenul plat, care merge oriunde
-  flatten() { if (this.r.flat) return; const c = this.canvas.cloneNode(); this.canvas.replaceWith(c); this.r.dispose(); this.canvas = c; this.r = new Flat(c, this); this.q = 1; this.size(this.w, this.h); }
+  flatten() { if (this.r.flat) return; clearTimeout(this.lost); const c = this.canvas.cloneNode(); this.canvas.replaceWith(c); this.r.dispose(); this.canvas = c; this.r = new Flat(c, this); this.q = 1; this.size(this.w, this.h); }
   quality(q) { if (Math.abs(q - this.q) > .01) { this.q = q; this.size(this.w, this.h); } }
 
   // mode: "lobby" (paleta cu cod, în față) sau "play". w = ce se întâmplă în joc acum
@@ -233,5 +235,5 @@ export class Scene {
     a.needsUpdate = true; this.trailMat.uniforms.k.value = .28 + .45 * fast; this.trailMat.uniforms.c.value.lerp(fast > .6 && tint ? tint : WHITE, .3); this.trail.visible = life > .02;
   }
   place(o, p, n, up, k = 1) { const z = V(...n).normalize(), y = V(...up), x = V().crossVectors(y, z).normalize(); y.crossVectors(z, x); o.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z)); o.position.set(...p); }
-  render() { this.r.render(this.s, this.cam); }
+  render() { try { this.r.render(this.s, this.cam); } catch (e) { if (this.r.flat) throw e; this.flatten(); } }
 }

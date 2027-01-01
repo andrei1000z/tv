@@ -27,17 +27,17 @@ const pitch = (k, root) => root * 2 ** ((SCALE[((k % 5) + 5) % 5] + 12 * Math.fl
 
 export class Sound {
   constructor() { this.on = true; this.bank = {}; this.root = 293.66; }
-  // Browserul dă voie la sunet abia după o atingere, un click sau o tastă
+  // Browserul dă voie la sunet abia după o atingere, un click sau o tastă. Orice ar păți sunetul, jocul merge mai departe.
   wake() {
-    const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
-    if (!this.ctx) {
-      const c = this.ctx = new A({ latencyHint: "interactive" }), master = this.out = c.createGain(), squeeze = c.createDynamicsCompressor();
-      squeeze.threshold.value = -12; squeeze.ratio.value = 5; squeeze.attack.value = .002; squeeze.release.value = .12; master.gain.value = this.on ? .9 : 0; master.connect(squeeze); squeeze.connect(c.destination);
-      // ecoul sălii
-      const n = Math.floor(RATE * .9), b = c.createBuffer(2, n, RATE); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let low = 0; for (let i = 0; i < n; i++) { const t = i / RATE; low += (Math.random() * 2 - 1 - low) * (.5 * Math.exp(-t * 3) + .05); d[i] = t < .012 ? 0 : low * Math.exp(-t / .16); } }
-      const room = c.createConvolver(); room.buffer = b; this.room = c.createGain(); this.room.gain.value = .5; this.room.connect(room); room.connect(master);
-    }
-    if (this.ctx.state !== "running") this.ctx.resume().catch(() => {});
+    const A = window.AudioContext || window.webkitAudioContext; if (!A || this.broken) return;
+    try { if (!this.ctx) { this.ctx = new A({ latencyHint: "interactive" }); this.build(this.ctx); } if (this.ctx.state !== "running") this.ctx.resume().catch(() => {}); } catch (e) { this.broken = true; this.ctx = null; }
+  }
+  build(c) {
+    const master = this.out = c.createGain(), squeeze = c.createDynamicsCompressor();
+    squeeze.threshold.value = -12; squeeze.ratio.value = 5; squeeze.attack.value = .002; squeeze.release.value = .12; master.gain.value = this.on ? .9 : 0; master.connect(squeeze); squeeze.connect(c.destination);
+    // ecoul sălii; trebuie făcut la frecvența plăcii de sunet, care diferă de la un aparat la altul
+    const hz = c.sampleRate, n = Math.floor(hz * .9), b = c.createBuffer(2, n, hz), k = RATE / hz; for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let low = 0; for (let i = 0; i < n; i++) { const t = i / hz; low += (Math.random() * 2 - 1 - low) * (.5 * Math.exp(-t * 3) + .05) * Math.min(1, k); d[i] = t < .012 ? 0 : low * Math.exp(-t / .16); } }
+    const room = c.createConvolver(); room.buffer = b; this.room = c.createGain(); this.room.gain.value = .5; this.room.connect(room); room.connect(master);
   }
   get ready() { return !!this.ctx && this.ctx.state === "running"; }
   mute(off) { this.on = !off; if (this.ctx) this.out.gain.setTargetAtTime(off ? 0 : .9, this.ctx.currentTime, .02); }
@@ -51,7 +51,8 @@ export class Sound {
   ring(k, gain, delay = 0, pan = 0) { const f = pitch(k, this.root); this.hit("n" + k + "/" + this.root, { gain, delay, pan, echo: .5, make: () => note(f) }); }
 
   // Un eveniment din joc, același pe ecran și pe telefon
-  play(name, d = {}) {
+  play(name, d) { try { this.sing(name, d); } catch (e) {} }
+  sing(name, d = {}) {
     const pan = (d.x || 0) * .6, r = .97 + Math.random() * .06;
     if (name === "hit") {
       const hard = d.power || 0, mine = !d.who; this.hit(mine ? "pad" : "bot", { gain: (mine ? .55 : .36) + .35 * hard, rate: r * (.96 + hard * .1), pan });
