@@ -158,11 +158,11 @@ svg,img{display:block}
 #lob{position:absolute;left:5.5rem;top:4.6rem;width:38rem;transition:opacity .4s}
 #lob h1{font-size:8rem;line-height:.98}
 #lob>p{margin:1.4rem 0 2.2rem;font-size:2.15rem;line-height:1.25}
-#invite{display:flex;align-items:center}
+#invite{display:flex;align-items:center;width:41rem}
 #qr{flex:none;width:17rem;height:17rem;padding:1.1rem;border-radius:1.8rem;background:#fff;color:var(--ink)}
 #qr svg{width:100%;height:100%;fill:currentColor}
-#invite>div{margin-left:2rem;font-size:1.6rem;line-height:1.25}
-#invite b{font-size:2.1rem}
+#invite>div{margin-left:1.8rem;font-size:1.6rem;line-height:1.25}
+#invite b{font-size:2rem;white-space:nowrap}
 #bigcode{display:block;margin-top:.5rem;color:var(--gold);font:400 4.4rem/1.1 Rammetto,sans-serif}
 #tv:not([data-ph=lobby]) #lob{opacity:0;pointer-events:none}
 #hint{position:absolute;right:2.8rem;top:1.9rem;font-size:1.5rem;line-height:1;opacity:.8}

@@ -362,7 +362,7 @@ function render(N) {
 }
 const many = n => n === 1 ? "1 minut" : n < 20 ? n + " minute" : n + " de minute";
 function lobby() {
-  cam(.63, 90, 50.625, 82, 30.5, 1200); side(); say(""); tv.classList.remove("ended"); $("end").textContent = "";
+  cam(.595, 90, 50.625, 82.6, 31, 1200); side(); say(""); tv.classList.remove("ended"); $("end").textContent = "";
 }
 
 // ---------- pornirea ----------
