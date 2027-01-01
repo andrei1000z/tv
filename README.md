@@ -6,6 +6,7 @@ Televizorul e masa, telefoanele sunt cărțile din mână. Deschizi linkul pe te
 | --- | --- |
 | **[Bloc cu bloc](https://andrei1000z.github.io/tv/bloc/)** | jocul clasic cu proprietăți, mutat în București: cumperi cartiere, ridici etaje și hoteluri, iar cine ajunge la tine plătește chirie (2–8 jucători) |
 | **[Întrebarea greșită](https://andrei1000z.github.io/tv/)** | toți primiți aceeași întrebare, unul primește alta. Aflați cine (3–12 jucători) |
+| **[Paleta](https://andrei1000z.github.io/tv/paleta/)** | ping-pong 3D cu un bot. Telefonul e paleta: o rotești și o miști prin aer, iar pe ecran face la fel (un jucător) |
 
 ## Bloc cu bloc
 
@@ -43,6 +44,22 @@ Cine ghicește un impostor ia 2 puncte. Impostorul ia câte un punct de la fieca
 
 Nu sunteți destui? La amândouă jocurile puteți adăuga roboți de pe telefon.
 
+## Paleta
+
+![Masa de ping-pong, botul cu ochi și scorul pictat pe perete](paleta/captura.jpg)
+
+1. Deschizi linkul pe calculator sau pe televizor. Cât te așteaptă, botul jonglează cu mingea.
+2. Scanezi paleta cu telefonul. Punctele codului cad ca niște mingi, iar paleta e a ta.
+3. Alegi nivelul, ții telefonul drept, cu spatele spre ecran, și servești lovind mingea care sare în fața ta.
+
+Se joacă până la 11, la două puncte diferență. Pe Ușor, paleta se întinde singură spre minge. Pe Mediu, botul se reglează după fiecare punct, ca meciul să rămână strâns. Pe Greu te descurci aproape singur. O paletă ținută pe loc nu trece mingea: trebuie să lovești.
+
+Dacă paleta nu mai stă drept, ții degetul apăsat pe telefon și se recentrează. Pe calculator, F înseamnă ecran complet, iar Spațiu pauză. Fără telefon se poate juca și cu mouse-ul.
+
+**Cum știe ecranul unde e paleta.** Rotația vine de la giroscop, la 360°. Locul se calculează din accelerometru: mișcările iuți se adună, iar poziția brațului, dedusă din rotație, ține paleta să nu plutească. E o estimare, nu o măsurătoare. Pe telefoanele Android cu ARCore există și „Urmărire cu camera”: telefonul își vede mișcarea prin cameră, iar paleta se mută exact cât muți mâna. Imaginea nu pleacă din telefon.
+
+**Cum ajunge mișcarea pe ecran.** Telefonul și ecranul se găsesc prin serverele MQTT, apoi vorbesc direct (WebRTC), de 60 de ori pe secundă. Merge cel mai bine cu amândouă pe același Wi-Fi. Dacă rețeaua nu lasă legătura directă, mișcarea trece prin servere, cu o mică întârziere.
+
 ## Cum funcționează
 
 Pagina e statică și se ține pe GitHub Pages. Aceeași adresă e televizor pe un ecran mare și telecomandă pe telefon. Jocul rulează pe televizor; dacă pagina se reîncarcă, continuă de unde a rămas.
@@ -55,8 +72,13 @@ Pagina e statică și se ține pe GitHub Pages. Aceeași adresă e televizor pe 
 | `src/bloc/board.js` | „Bloc cu bloc”: cartierele, prețurile, chiriile, cărțile și poveștile. Aici le schimbi. |
 | `src/bloc/game.js`, `src/bloc/tv.js`, `src/bloc/phone.js` | „Bloc cu bloc”: regulile, televizorul, telefonul |
 | `bloc/img/` | tabla, clădirile pe bucăți, pionii și zarurile, randate 3D în Blender cu scripturile din `art/` |
+| `src/paleta/pose.js`, `src/paleta/xr.js` | „Paleta”: unde e telefonul și cum e întors, din senzori sau din cameră |
+| `src/paleta/link.js` | „Paleta”: legătura directă dintre telefon și ecran |
+| `src/paleta/physics.js`, `src/paleta/game.js` | „Paleta”: mingea, regulile, botul. Nivelurile se reglează din `EASY` și `HARD`. |
+| `src/paleta/scene.js`, `src/paleta/sound.js` | „Paleta”: sala, masa, paletele și sunetele, toate făcute din cod |
+| `src/paleta/screen.js`, `src/paleta/phone.js` | „Paleta”: ecranul mare și telefonul |
 
-Mesajele sunt criptate cu o cheie făcută din codul mesei. Codul are doar 4 cifre, deci e bun pentru un joc, nu pentru secrete.
+Mesajele sunt criptate cu o cheie făcută din codul mesei. Codul are doar 4 cifre (la „Paleta”, 8 litere și cifre), deci e bun pentru un joc, nu pentru secrete.
 
 ## Modificări
 
@@ -66,8 +88,8 @@ npm test
 npm run build
 ```
 
-`npm run build` scrie `app.js` și `bloc/app.js`, pe care le înțeleg și browserele vechi de televizor.
+`npm run build` scrie `app.js` și `bloc/app.js`, pe care le înțeleg și browserele vechi de televizor, apoi `paleta/screen.js` și `paleta/phone.js`, care cer un browser cu WebGL 2.
 
 ## Mulțumiri
 
-Fonturi, toate cu licența OFL (în folderele `fonts/`): [Parkinsans](https://github.com/redstonedesign/parkinsans), Rammetto One, Gabarito și Space Mono. Codul QR: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) de Kazuhiko Arase (MIT).
+Fonturi, toate cu licența OFL (în folderele `fonts/`): [Parkinsans](https://github.com/redstonedesign/parkinsans), Rammetto One, Gabarito, Space Mono și [Anybody](https://github.com/Etcetera-Type-Co/Anybody). Grafica 3D: [three.js](https://threejs.org) (MIT). Codul QR: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) de Kazuhiko Arase (MIT).
