@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<title>Bloc cu bloc</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Joc de familie pe televizor și telefoane. Cumperi cartiere din București, ridici blocuri, iar cine ajunge la tine plătește chirie.">
+<meta name="theme-color" content="#4a0e24">
+<meta property="og:title" content="Bloc cu bloc">
+<meta property="og:description" content="Cumperi cartiere din București, ridici blocuri, iar cine ajunge la tine plătește chirie.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://andrei1000z.github.io/tv/bloc/">
+<meta property="og:image" content="https://andrei1000z.github.io/tv/bloc/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preload" href="fonts/fat.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/gab-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=0b4a4f77">
+</head>
+<body>
+<noscript>Jocul are nevoie de JavaScript.</noscript>
+
+<!-- Televizorul -->
+<div id="tv" hidden>
+  <div id="world">
+    <div id="town"></div>
+    <div id="plates"></div>
+    <div id="blocks"></div>
+    <div id="pawns"></div>
+  </div>
+  <div id="shade"></div>
+  <p id="code"></p>
+  <p id="clock"></p>
+  <div id="say"><p id="line"></p><p id="aside"></p></div>
+  <div id="side"></div>
+  <div id="huds"></div>
+  <div id="over"></div>
+  <div id="lob">
+    <h1>Bloc<br>cu bloc</h1>
+    <p>Cumperi cartiere, ridici etaje, iar cine ajunge la tine plătește chirie.</p>
+    <div id="invite"><a id="qr" target="_blank" rel="noopener" aria-label="Intră în joc"></a>
+      <div><b>Scanează cu telefonul</b><p>sau intră cu codul pe<br><span id="addr"></span></p><strong id="bigcode"></strong></div></div>
+  </div>
+  <div id="end"></div>
+  <p id="hint">Apasă OK pentru sunet și ecran complet</p>
+</div>
+
+<!-- Telefonul -->
+<main id="phone" hidden>
+  <section id="p-join">
+    <div class="joinart" aria-hidden="true"></div>
+    <h1>Bloc<br>cu bloc</h1>
+    <form id="joinform" novalidate>
+      <div id="codebox"><label for="codein">Codul de pe televizor</label>
+      <input id="codein" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="0000" enterkeyhint="next"></div>
+      <div><label for="namein">Cum te cheamă?</label>
+      <input id="namein" maxlength="12" autocomplete="given-name" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go"></div>
+      <button class="main">Intră în joc</button>
+    </form>
+    <p class="small" id="joinnote"></p>
+    <button class="link" id="astv">Folosește ecranul ăsta ca televizor</button>
+  </section>
+
+  <section id="p-wait" class="mid">
+    <h2 id="waittitle"></h2>
+    <p id="waitnote"></p>
+    <button class="link" id="waitback" hidden>Încearcă alt cod</button>
+  </section>
+
+  <section id="p-lobby">
+    <h2 id="lobtitle"></h2>
+    <p>Alege-ți pionul.</p>
+    <div id="toks"></div>
+    <fieldset id="lens"><legend>Cât jucați?</legend><div class="seg"></div></fieldset>
+    <button class="main" id="start"></button>
+    <button class="link" id="robot"></button>
+  </section>
+
+  <section id="p-play">
+    <header id="me"></header>
+    <div id="act"></div>
+    <nav id="mine"></nav>
+  </section>
+
+  <section id="p-final" class="mid"></section>
+  <div id="sheet" hidden></div>
+  <div id="pop" hidden></div>
+</main>
+
+<p id="net" role="status" hidden></p>
+<script src="app.js?v=5f9d8e01"></script>
+</body>
+</html>

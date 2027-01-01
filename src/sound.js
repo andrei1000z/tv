@@ -9,15 +9,15 @@ export function unlock() {
   }
   if (ctx.state === "suspended") ctx.resume();
 }
-const ready = () => ctx && ctx.state === "running";
-function tone(f, at, len, vol, type, to) {
+export const ready = () => ctx && ctx.state === "running";
+export function tone(f, at, len, vol, type, to) {
   const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type || "sine"; o.frequency.setValueAtTime(f, t);
   if (to) o.frequency.exponentialRampToValueAtTime(to, t + len);
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + len);
   o.connect(g); g.connect(out); o.start(t); o.stop(t + len + .03);
 }
-function hiss(at, len, vol, freq) {
+export function hiss(at, len, vol, freq) {
   const n = Math.floor(ctx.sampleRate * len), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.2);
   const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();

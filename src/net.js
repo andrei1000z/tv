@@ -74,12 +74,13 @@ class Link {
 }
 
 export class Net {
-  constructor({ onData, onChange }) { this.onData = onData; this.onChange = onChange; this.links = []; this.seen = []; this.me = rid(); this.n = 0; }
+  // game desparte jocurile între ele: același cod în două jocuri înseamnă două camere diferite
+  constructor({ onData, onChange, game }) { this.game = game || ""; this.onData = onData; this.onChange = onChange; this.links = []; this.seen = []; this.me = rid(); this.n = 0; }
   async start(code, subs) {
     const hash = s => crypto.subtle.digest("SHA-256", enc.encode(s));
-    const topic = new Uint8Array(await hash("tv camera " + code));
+    const topic = new Uint8Array(await hash("tv camera " + this.game + code));
     this.base = "tvjoc1/" + Array.prototype.map.call(topic.slice(0, 12), b => ("0" + b.toString(16)).slice(-2)).join("") + "/";
-    this.key = await crypto.subtle.importKey("raw", await hash("tv cheia " + code), "AES-GCM", false, ["encrypt", "decrypt"]);
+    this.key = await crypto.subtle.importKey("raw", await hash("tv cheia " + this.game + code), "AES-GCM", false, ["encrypt", "decrypt"]);
     if (this.closed) return;
     this.subs = subs;
     this.links = SERVERS.map(url => new Link(url, this));
