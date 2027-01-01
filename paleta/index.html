@@ -16,7 +16,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=f95bc0bd">
+<link rel="stylesheet" href="style.css?v=ddaec0cc">
 </head>
 <body>
 <noscript>Jocul are nevoie de JavaScript.</noscript>
@@ -30,6 +30,7 @@
     <p id="manual">Nu merge camera? Deschide <b id="addr"></b> pe telefon și scrie codul <b id="code"></b>.<br>Nu ai telefonul la tine? <button id="mouse" type="button">Joacă cu mouse-ul</button></p>
   </div>
   <div id="say" aria-live="polite"><p id="say1"></p><p id="say2"></p></div>
+  <div id="eye" hidden><canvas id="eyeview"></canvas><p id="eyetext"></p></div>
   <p id="hint"></p>
 </div>
 
@@ -58,6 +59,8 @@
 
   <section id="p-hold"><svg id="gauge" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle id="gaugein" cx="50" cy="50" r="46"/></svg><h1 id="holdh">Ține-l drept, cu spatele spre ecran.</h1></section>
 
+  <section id="p-glow"><h1 id="glowh">Întoarce-l cu ecranul spre laptop.</h1><p>Pune luminozitatea la maxim. Două atingeri iuți deschid meniul.</p><button id="noeye" type="button">Joacă fără cameră</button></section>
+
   <section id="p-play">
     <i id="mark"></i><i id="thumb"></i>
     <header><p id="pscore"></p><button id="pause" type="button" aria-label="Pauză"><i></i><i></i></button></header>
@@ -67,6 +70,7 @@
   <section id="p-menu">
     <h1 id="menuh">Pauză</h1><p id="menup"></p>
     <button id="resume" class="big" type="button">Continuă</button>
+    <button id="recenter" type="button">Recalibrează paleta</button>
     <button id="level" type="button">Schimbă nivelul</button>
     <button id="mute" type="button">Oprește sunetul</button>
   </section>
@@ -77,7 +81,7 @@
 // telefonul care a scanat codul primește paleta; orice ecran mare primește masa
 (function () {
   var small = Math.min(screen.width, screen.height) < 600 && matchMedia("(pointer: coarse)").matches, s = document.createElement("script");
-  s.src = location.hash.length > 6 || small ? "phone.js?v=547375ce" : "screen.js?v=a96f6547"; document.body.appendChild(s);
+  s.src = location.hash.length > 6 || small ? "phone.js?v=0e20448d" : "screen.js?v=0cb45823"; document.body.appendChild(s);
 })();
 </script>
 </body>

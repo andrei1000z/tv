@@ -69,3 +69,17 @@ test("pachetul cu poziția ajunge întreg", () => {
 });
 test("codul se poate scrie și cu litere mici și spații", () => { const c = newCode(); assert.equal(c.length, 8); assert.equal(cleanCode(` ${c.slice(0, 4).toLowerCase()} ${c.slice(4)} `), c); });
 void aim;
+
+const { find, flash, GLOWS, learn, tighten } = await import("../src/paleta/track.js"); const { Fuse } = await import("../src/paleta/fuse.js");
+test("camera găsește telefonul care clipește și nu-l confundă cu restul camerei", () => {
+  const W = 320, H = 240, draw = (cx, c) => { const p = new Uint8ClampedArray(W * H * 4); for (let y = 0; y < H; y++) for (let X = 0; X < W; X++) { const v = X > 250 && y > 180 ? [200, 90, 40] : X < 60 ? [30, 90, 70] : [90, 75, 60], t = Math.abs(X - cx) < 9 && Math.abs(y - 120) < 16 ? c : v; for (let i = 0; i < 3; i++) p[(y * W + X) * 4 + i] = t[i] + (rnd() - .5) * 24; } return p; };
+  const off = draw(150, [12, 12, 14]), on = draw(150, [250, 50, 210]), b = flash(off, on, 1, W, H); near(b.x, 150, 2); near(b.y, 120, 2);
+  const M = learn(on, b.mask, b, W); assert.ok(tighten(off, M)); let last = find(on, W, H, M, null);
+  for (let k = 0; k < 400; k++) { const x = 150 + 80 * Math.sin(k / 9), f = find(draw(x, [250, 50, 210]), W, H, M, last); near(f.x, x, 2); assert.ok(f.n < 900); last = f; }
+  assert.equal(find(draw(150, [12, 12, 14]), W, H, M, last), null); void GLOWS;
+});
+test("senzorii duc paleta, camera o ține la loc", () => {
+  const F = new Fuse(); F.lag = .08; const at = t => .25 * Math.sin(t * 5); let worst = 0;
+  for (let i = 0; i < 1200; i++) { const t = 1 + i / 60; F.push(t, [1.25 * Math.cos(t * 5) + .15, 0, 0]); if (i % 2 === 0) F.measure(t, [at(t - .08), 0, 0], [1, 1, .2]); if (i > 300) worst = Math.max(worst, Math.abs(F.p[0] - at(t))); }
+  assert.ok(worst < .05, String(worst));
+});

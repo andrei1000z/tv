@@ -102,3 +102,14 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 #menup:empty{display:none}
 @media (orientation:landscape) and (max-height:500px){#phone section{gap:10px}#phone h1{font-size:28px}.band b{font-size:30px}.band span{display:none}}
 @media (prefers-reduced-motion:reduce){.dot{animation:none}#mark.go{animation-duration:.3s}}
+
+/* ce vede camera laptopului */
+#eye{position:absolute;right:calc(3*var(--u));bottom:calc(3*var(--u));width:calc(24*var(--u));border-radius:calc(1.6*var(--u));overflow:hidden;transition:width .4s,right .4s,bottom .4s;background:#0d1230}
+#eyeview{display:block;width:100%}
+#eye.lost{outline:calc(.6*var(--u)) solid #fff}
+#eyetext{position:absolute;inset:auto 0 0;padding:.4em;text-align:center;font-size:calc(2.2*var(--u));background:rgba(13,18,48,.85)}
+#eyetext:empty{display:none}
+.seek #eye{width:calc(66*var(--u));right:50%;bottom:50%;transform:translate(50%,62%)}
+#phone #p-glow p{max-width:20em}
+#p-glow button{align-self:flex-start;margin-top:14px;padding:10px 0;text-decoration:underline;text-underline-offset:.22em;font-size:19px}
+#p-glow.bare>*{visibility:hidden}

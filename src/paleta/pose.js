@@ -16,13 +16,14 @@ export function fromAngles(a, b, c) {
   const x = b * rad / 2, y = c * rad / 2, z = a * rad / 2, cx = Math.cos(x), cy = Math.cos(y), cz = Math.cos(z), sx = Math.sin(x), sy = Math.sin(y), sz = Math.sin(z);
   return qmul(UPRIGHT, [sx * cy * cz - cx * sy * sz, cx * sy * cz + sx * cy * sz, cx * cy * sz + sx * sy * cz, cx * cy * cz - sx * sy * sz]);
 }
+export const fromEarth = q => qmul(UPRIGHT, q);
 // Încotro e îndreptat: spatele telefonului dacă stă drept, vârful lui dacă stă culcat, și orice între ele
 export function heading(q) { const f = qrot(q, [0, 1, -1]); return Math.atan2(-f[0], -f[2]); }
 
 // Cât se mută mâna când se întoarce brațul: cot fix, telefonul la capătul antebrațului (metri)
 const ARM = { turn: .42, sway: .3, lift: .18 };
 // Cât de mult crede filtrul fiecare sursă: accelerometrul, brațul, „mâna stă pe loc”, „mâna se oprește curând”
-export const TUNE = { acc: .6, wander: .4, memory: 1.5, arm: 5, rest: .05, slow: 10, quiet: .5, turn: .8, hold: .08, lean: .3, calm: .2, busy: 1, near: .5, speed: 5, fix: 2 };
+export const TUNE = { acc: .6, wander: .4, memory: 1.5, arm: 5, rest: .05, slow: 10, quiet: .5, turn: .8, hold: .08, lean: .3, calm: .45, busy: 1, near: .5, speed: 5, fix: 2 };
 
 export class Pose {
   constructor(tune = TUNE) { this.T = tune; this.yaw = 0; this.lag = .05; this.lags = new Float64Array(13); this.turns = []; this.q = [0, 0, 0, 1]; this.raw = null; this.w = [0, 0, 0]; this.sign = 0; this.signs = 0; this.zero(); }
@@ -78,7 +79,7 @@ export class Pose {
     this.predict(a, dt);
     const back = this.v.map(v => -v), home = this.anchor, seen = this.cam && t - this.cam < .4;
     this.correct(1, back, this.quietFor > T.hold ? T.rest : T.slow);
-    if (!seen) {
+    if (!seen && !this.free) { // free: camera laptopului ține locul, aici contează doar mișcarea
       // cât mingea e la bot, mâna se întoarce la mijloc; când se oprește acolo, se șterg și erorile adunate
       if (this.relax && this.quietFor > T.hold) {
         const k = 1 - Math.exp(-dt / T.calm); for (let i = 0; i < 3; i++) this.p[i] += (home[i] * T.lean - this.p[i]) * k;

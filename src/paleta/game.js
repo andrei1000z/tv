@@ -286,7 +286,7 @@ export class Game {
 
   // Paleta se întinde puțin spre minge. Resort amortizat critic, ca să nu se vadă.
   magnet(b, real, k = 0, lunge) {
-    const p = this.pad.p, lim = this.L.magnet; let to = [0, 0, 0];
+    const p = this.pad.p, lim = this.L.magnet * (this.exact ? .75 : 1); let to = [0, 0, 0];
     if (b && k > 0) {
       const d = [b[0] - p[0], b[1] - p[1]], l = Math.hypot(d[0], d[1]), f = l > lim ? lim / l : 1;
       to = [d[0] * f * k, d[1] * f * k, lunge == null ? clamp(b[2] - p[2], 0, .35) * k : clamp(b[2] - p[2], -.3, 0) * lunge];
