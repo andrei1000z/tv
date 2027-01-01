@@ -193,7 +193,7 @@ function size() {
 function go(name) { scene = name; tv.dataset.scene = name; layout(); }
 
 // ---------- scenele ----------
-const was = () => S.y === "d" ? "Sarcina era" : "Întrebarea era";
+const was = () => S.y === "d" ? "Pe telefon scria" : "Întrebarea era";
 const round = () => S.x2 ? "Ultima rundă, cu puncte duble" : `Runda ${S.r} din ${S.R}`;
 const enter = {
   lobby() {

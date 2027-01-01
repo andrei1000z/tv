@@ -1,5 +1,5 @@
 // Desenele: linii, nu poze. Un desen întreg are 1–3 KB, deci ajunge pe televizor la fel de repede ca un număr.
-// Cartea are 300×400 de unități. Fiecare punct e o pereche de semne: cât s-a mișcat degetul față de punctul dinainte.
+// Cartea are 300×400 de unități. Fiecare punct e o pereche de semne: cât s-a mișcat degetul față de punctul dinainte, în jumătăți de unitate.
 export const SW = 300, SH = 400, SMAX = 6000;
 const ZERO = 80, REACH = 45; // semnele de la „#” la „~”, fără „\”; mijlocul e 80
 const chr = n => { const c = ZERO + n; return String.fromCharCode(c >= 92 ? c + 1 : c); };
@@ -9,15 +9,17 @@ const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 // linii: [[x, y, x, y, ...], ...]
 export function pack(lines) {
   let x = 0, y = 0, out = "";
+  // Un pas lung se împarte în pași egali, ca linia să rămână dreaptă
   const to = (tx, ty) => {
-    do { const dx = clamp(tx - x, -REACH, REACH), dy = clamp(ty - y, -REACH, REACH); out += chr(dx) + chr(dy); x += dx; y += dy; } while (x !== tx || y !== ty);
+    const x0 = x, y0 = y, n = Math.max(1, Math.ceil(Math.max(Math.abs(tx - x), Math.abs(ty - y)) / REACH));
+    for (let i = 1; i <= n; i++) { const nx = Math.round(x0 + (tx - x0) * i / n), ny = Math.round(y0 + (ty - y0) * i / n); out += chr(nx - x) + chr(ny - y); x = nx; y = ny; }
   };
   lines.forEach((l, i) => {
     if (i) out += " ";
     // drumul până la începutul liniei se face „pe sus”: marcat cu „!”
-    const x0 = Math.round(clamp(l[0], 0, SW)), y0 = Math.round(clamp(l[1], 0, SH));
-    to(x0, y0); out += "!";
-    for (let j = 2; j < l.length; j += 2) to(Math.round(clamp(l[j], 0, SW)), Math.round(clamp(l[j + 1], 0, SH)));
+    const half = j => to(Math.round(clamp(l[j], 0, SW) * 2), Math.round(clamp(l[j + 1], 0, SH) * 2));
+    half(0); out += "!";
+    for (let j = 2; j < l.length; j += 2) half(j);
   });
   return out;
 }
@@ -26,11 +28,11 @@ export function unpack(s) {
   return s.split(" ").map(part => {
     const cut = part.indexOf("!"), line = [];
     for (let i = 0; i + 1 < part.length; i += 2) {
-      if (i === cut) { line.push(x, y); i--; continue; }
+      if (i === cut) { line.push(x / 2, y / 2); i--; continue; }
       x += ord(part[i]); y += ord(part[i + 1]);
-      if (i > cut) line.push(x, y);
+      if (i > cut) line.push(x / 2, y / 2);
     }
-    if (cut === part.length - 1) line.push(x, y);
+    if (cut === part.length - 1) line.push(x / 2, y / 2);
     return line;
   }).filter(l => l.length);
 }

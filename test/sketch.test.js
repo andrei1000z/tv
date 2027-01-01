@@ -10,11 +10,17 @@ test("un desen ajunge dincolo exact cum a plecat", () => {
     const lines = scribble(1 + Math.floor(rnd() * 6), 1 + Math.floor(rnd() * 12)), s = pack(lines), back = unpack(s);
     assert.ok(isSketch(s), s); assert.equal(back.length, lines.length); assert.equal(JSON.parse(JSON.stringify(s)), s);
     lines.forEach((l, j) => {
-      const r = l.map(Math.round), b = back[j];
+      const r = l.map(v => Math.round(v * 2) / 2), b = back[j];
       assert.deepEqual(b.slice(0, 2), r.slice(0, 2)); assert.deepEqual(b.slice(-2), r.slice(-2));
       // fiecare colț al liniei e păstrat, în ordine
       let at = 0; for (let p = 0; p < r.length; p += 2) { while (at < b.length && !(b[at] === r[p] && b[at + 1] === r[p + 1])) at += 2; assert.ok(at < b.length); }
     });
+  }
+});
+test("o linie lungă și dreaptă rămâne dreaptă", () => {
+  for (let i = 0; i < 400; i++) {
+    const a = [rnd() * SW, rnd() * SH, rnd() * SW, rnd() * SH], b = unpack(pack([a]))[0], dx = a[2] - a[0], dy = a[3] - a[1], len = Math.hypot(dx, dy) || 1;
+    for (let j = 0; j < b.length; j += 2) assert.ok(Math.abs((b[j] - a[0]) * dy - (b[j + 1] - a[1]) * dx) / len < .8, JSON.stringify([a, b]));
   }
 });
 test("desenele uriașe se strâng, prostiile sunt refuzate", () => {

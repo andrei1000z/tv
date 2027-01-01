@@ -32,7 +32,7 @@ svg{display:block}
 #dark{position:absolute;top:0;left:0;right:0;bottom:0;background:#04201a;opacity:0;transition:opacity .9s}
 .dark #dark{opacity:1}
 .hot #dark{opacity:0;transition:none}
-.dark .slot,.hot[data-scene=table] .slot{opacity:0}
+.dark .slot,.hot .slot{opacity:0}
 .out .card,.out .label{opacity:0}
 .dark .card{transition:transform .8s cubic-bezier(.3,.85,.25,1),opacity .3s}
 .dark .dim .card{opacity:.3}
@@ -66,7 +66,6 @@ svg{display:block}
 .wide .slot,.wide .card{left:-10.5rem;top:-7.5rem;width:21rem;height:15rem}
 .still,.still *{transition:none!important}
 .slot{border-radius:2rem;background:var(--deep)}
-.hot .slot{background:rgba(15,42,34,.12)}
 [data-scene=final] .slot,[data-scene=spot] .slot{opacity:0}
 .fly,.face{width:100%;height:100%}
 .face{display:flex;align-items:center;justify-content:center;border-radius:2rem;background:var(--cream);color:var(--ink);text-align:center}
@@ -202,6 +201,9 @@ legend{margin-bottom:8px}
 }
 #tools svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 #votes{display:grid;gap:8px}
+#votes.duo{grid-template-columns:1fr 1fr}
+#votes.duo b{overflow:hidden;text-overflow:ellipsis}
+#votes.duo span{display:none}
 #votes button{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:58px;padding:8px 18px;border-radius:18px;background:var(--deep);font-size:19px;text-align:left}
 #votes b{white-space:nowrap}
 #votes span{text-align:right;overflow-wrap:anywhere;line-height:1.15;opacity:.85}

@@ -172,6 +172,7 @@ const draws = {
     text($("own"), Q && Q.k === S.k ? (same ? (S.y === "d" ? "Tu ai desenat ce scrie pe televizor. " : "Tu ai avut întrebarea de pe televizor. ") + (S.two ? "Doi au avut altceva: găsește unul." : S.y === "d" ? "Cineva a avut altceva." : "Găsește omul care n-a avut-o.") : `Tu ai avut ${S.y === "d" ? "altceva" : "altă întrebare"}: ${quote(Q.x)} ` + (S.two ? "Mai e un impostor ca tine. Nu te da de gol!" : "Nu te da de gol!")) : "");
     text($("votetitle"), S.y === "d" ? "Cine a desenat altceva?" : "Cine a avut altă întrebare?");
     const rows = S.in.filter(id => S.a[id] !== undefined && id !== me.id);
+    $("votes").className = S.y === "d" ? "duo" : ""; // doar numele: încap două pe rând
     draw($("votes"), [S.k, rows, rows.map(nameOf), myVote && myVote.x], () => rows.map(id => {
       const on = myVote && myVote.x === id, b = make("button", on ? "on" : ""), v = make("span", "", show(S.a[id]));
       b.append(make("b", "", nameOf(id)), v);
