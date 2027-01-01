@@ -73,7 +73,7 @@ Pagina e statică și se ține pe GitHub Pages. Aceeași adresă e televizor pe 
 | `src/game.js`, `src/tv.js`, `src/phone.js`, `src/sketch.js` | „Întrebarea greșită”: regulile, televizorul, telefonul, desenele |
 | `src/bloc/board.js` | „Bloc cu bloc”: cartierele, prețurile, chiriile, cărțile și poveștile. Aici le schimbi. |
 | `src/bloc/game.js`, `src/bloc/tv.js`, `src/bloc/phone.js` | „Bloc cu bloc”: regulile, televizorul, telefonul |
-| `src/bloc/look.js`, `src/bloc/icons.js` | culorile jucătorilor și pictogramele |
+| `src/bloc/look.js`, `src/bloc/icons.js` | „Bloc cu bloc”: culorile jucătorilor și pictogramele |
 | `src/paleta/pose.js`, `src/paleta/xr.js` | „Paleta”: unde e telefonul și cum e întors, din senzori sau din cameră |
 | `src/paleta/link.js` | „Paleta”: legătura directă dintre telefon și ecran |
 | `src/paleta/physics.js`, `src/paleta/game.js` | „Paleta”: mingea, regulile, botul. Nivelurile se reglează din `EASY` și `HARD`. |
