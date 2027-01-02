@@ -86,7 +86,7 @@
   // browserul poate ține câteva minute o versiune veche a paginii; dacă a apărut alta, o ia pe aceea
   try { fetch(location.pathname, { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (h) { var re = /screen\.js\?v=(\w+)/, a = h.match(re), b = document.documentElement.innerHTML.match(re); if (a && b && a[1] !== b[1] && sessionStorage.getItem("tv-nou") !== a[1]) { sessionStorage.setItem("tv-nou", a[1]); location.reload(); } }).catch(function () {}); } catch (e) {}
   var small = Math.min(screen.width, screen.height) < 600 && matchMedia("(pointer: coarse)").matches, s = document.createElement("script");
-  s.src = location.hash.length > 6 || small ? "phone.js?v=8fbfe3e0" : "screen.js?v=ab29246a"; document.body.appendChild(s);
+  s.src = location.hash.length > 6 || small ? "phone.js?v=5e4a736d" : "screen.js?v=ab29246a"; document.body.appendChild(s);
 })();
 </script>
 </body>

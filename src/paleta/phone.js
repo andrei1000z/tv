@@ -21,8 +21,9 @@ function connect(code) {
 }
 // Codul a fost scanat din nou, în altă filă: asta veche se dă la o parte, ca ecranul să n-o creadă alt jucător
 const tabs = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("paleta");
-if (tabs) tabs.onmessage = () => { if (!link || moved) return; moved = true; step = ""; if (lens) lens.end(); link.send({ c: "bye" }); const old = link; setTimeout(() => { if (moved) old.close(); }, 400); refresh(); };
+if (tabs) tabs.onmessage = () => { if (!link || moved) return; moved = true; step = ""; if (lens) lens.end(); link.send({ c: "bye" }); const old = link; old.closed = true; /* de aici tace, ca locul să fie liber pe loc */ setTimeout(() => old.close(), 400); refresh(); };
 function receive(m) {
+  if (moved) return;
   if (m.p) return link.send({ c: "p", p: m.p });
   if (m.s) { const was = S; S = m.s; if (want && want.ok(S)) want = null; pose.relax = !!S.r; if (step === "play" && S.ph === "pick" && was.ph !== "pick") stop(); refresh(); }
   if (m.h) mark(m.h);
