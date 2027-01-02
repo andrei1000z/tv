@@ -16,7 +16,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=de2f0a05">
+<link rel="stylesheet" href="style.css?v=76b01466">
 </head>
 <body>
 <noscript>Jocul are nevoie de JavaScript.</noscript>
@@ -80,10 +80,12 @@
 <script>
 // telefonul care a scanat codul primește paleta; orice ecran mare primește masa
 (function () {
+  // dacă jocul nu pornește, pagina spune de ce, ca o poză cu ecranul să fie de ajuns
+  window.onerror = function (m, f, l, c) { if (window.paleta || window.paletaPose) return; var h = document.getElementById("head"), p = document.getElementById("manual"); document.getElementById("screen").hidden = false; if (h.textContent.indexOf("desena") < 0) { h.textContent = "Jocul nu a pornit."; p.textContent = "Trimite o poză cu asta: " + m + " (" + l + ":" + c + ")"; } };
   // browserul poate ține câteva minute o versiune veche a paginii; dacă a apărut alta, o ia pe aceea
   try { fetch(location.pathname, { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (h) { var re = /screen\.js\?v=(\w+)/, a = h.match(re), b = document.documentElement.innerHTML.match(re); if (a && b && a[1] !== b[1] && sessionStorage.getItem("tv-nou") !== a[1]) { sessionStorage.setItem("tv-nou", a[1]); location.reload(); } }).catch(function () {}); } catch (e) {}
   var small = Math.min(screen.width, screen.height) < 600 && matchMedia("(pointer: coarse)").matches, s = document.createElement("script");
-  s.src = location.hash.length > 6 || small ? "phone.js?v=89c94b93" : "screen.js?v=739fcb6c"; document.body.appendChild(s);
+  s.src = location.hash.length > 6 || small ? "phone.js?v=89c94b93" : "screen.js?v=b1ae2e43"; document.body.appendChild(s);
 })();
 </script>
 </body>

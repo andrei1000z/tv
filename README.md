@@ -101,7 +101,7 @@ npm test
 npm run build
 ```
 
-`npm run build` scrie `app.js` și `bloc/app.js`, pe care le înțeleg și browserele vechi de televizor, apoi `paleta/screen.js`, `paleta/phone.js` și `paleta/ai.js`. Motorul AI-ului se copiază în `paleta/ai` din pachetul `@mediapipe/tasks-vision`, lângă cele două modele luate de la Google. Unde nu există WebGL sau placa video nu face față, „Paleta” se desenează plat, din `src/paleta/flat.js`.
+`npm run build` scrie `app.js`, `bloc/app.js` și `paleta/screen.js`, pe care le înțeleg și browserele vechi de televizor, apoi `paleta/phone.js` și `paleta/ai.js`. Motorul AI-ului se copiază în `paleta/ai` din pachetul `@mediapipe/tasks-vision`, lângă cele două modele luate de la Google. Unde nu există WebGL sau placa video nu face față, „Paleta” se desenează plat, din `src/paleta/flat.js`.
 
 ## Mulțumiri
 

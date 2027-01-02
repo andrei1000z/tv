@@ -1,4 +1,5 @@
 // Ecranul mare: leagă telefonul, jocul, scena și sunetul.
+import { TV } from "./old.js";
 import { R, TOP } from "./physics.js";
 import { Game, HOME, LEVELS } from "./game.js";
 import { ROOMS, Scene } from "./scene.js";
@@ -18,7 +19,7 @@ tab.set("paleta-code", code); text($("addr"), base.replace(/^https?:\/\//, "").r
 const grid = (() => { const q = qrcode(0, "L"); q.addData(url); q.make(); const n = q.getModuleCount(); return Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => q.isDark(i, j))); })();
 
 let scene;
-try { scene = new Scene($("stage")); } catch (e) { text($("head"), "Browserul ăsta nu poate desena jocul."); text($("lead"), "Încearcă în Chrome, Edge, Firefox sau Safari, la zi."); $("manual").hidden = true; throw e; }
+try { scene = new Scene($("stage"), { tv: TV }); } catch (e) { text($("head"), "Browserul ăsta nu poate desena jocul."); text($("lead"), "Încearcă în Chrome, Edge, Firefox sau Safari, la zi."); text($("manual"), "Motivul, dacă vrei să-l trimiți: " + (e && e.message || e)); throw e; }
 
 // mode: lobby (aștept telefonul), pick (alege nivelul), play
 let mode = "lobby", paused = false, ready = 0, intro = 0, lost = 0, level = clamp(disk.get("paleta-level") ?? 1, 0, 2), lens = false, tip = "", quiet = false, mouse = null, saved = null, resume = false, hits = 0, served = 0;
@@ -169,12 +170,13 @@ function watch(T) {
 }
 
 // ---------- bucla ----------
-function resize() { scene.pixel = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2.6e6 / (innerWidth * innerHeight))); scene.size(innerWidth, innerHeight); } addEventListener("resize", resize);
+function resize() { scene.pixel = Math.min(devicePixelRatio || 1, 2, Math.sqrt((TV ? 1e6 : 2.6e6) / (innerWidth * innerHeight)));
+  /* min() din CSS lipsește pe televizoarele vechi */ ui.style.setProperty("--u", Math.min(innerHeight / 100, innerWidth * .006) + "px"); scene.size(innerWidth, innerHeight); } addEventListener("resize", resize);
 // Dacă placa video nu ține pasul, scade rezoluția, nu fluiditatea. La pornire nu se judecă nimic: atunci se încarcă tot.
 let last = 0, since = 0, slow = 0, count = 0, drops = 0, rounds = 0, bad = 0, good = 0, ups = 0;
 function pace(raw, t) {
   since = since || t; if (t - since < 2500 || raw > 1000) return; slow += raw; count++; if (raw > 24) drops++; if (slow < (rounds < 10 ? 700 : 1500)) return;
-  const ms = slow / count, late = drops / count; slow = count = drops = 0; rounds++; bad = ms > 120 || ms > 60 && scene.q <= .5 ? bad + 1 : 0; good = ms < 18 && late < .03 ? good + 1 : 0;
+  const ms = slow / count, late = drops / count; slow = count = drops = 0; rounds++; bad = ms > 120 || ms > (TV ? 45 : 60) && scene.q <= .5 ? bad + 1 : 0; good = ms < 18 && late < .03 ? good + 1 : 0;
   if (bad > 5) scene.flatten(); else if ((ms > 20.5 || late > .2) && scene.q > .5) { scene.quality(Math.max(.5, scene.q * (ms > 30 ? .7 : .85))); if (ups) ups = 9; } else if (good > 4 && scene.q < 1 && ups < 2) { ups++; good = 0; scene.quality(Math.min(1, scene.q * 1.18)); }
 }
 function frame(t) {

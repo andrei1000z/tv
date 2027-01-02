@@ -5,7 +5,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 const dir = "paleta/", v = f => createHash("sha1").update(readFileSync(dir + f)).digest("hex").slice(0, 8);
 const note = { ai: "MediaPipe Tasks Vision, Google, Apache 2.0.", screen: "three.js, MIT. Codul QR: qrcode-generator, Kazuhiko Arase, MIT.", phone: "" };
 for (const n of ["ai", "screen", "phone"]) {
-  await build({ entryPoints: [`src/paleta/${n}.js`], bundle: true, minify: true, target: ["chrome80", "safari14"], format: "iife", charset: "utf8", legalComments: "none", outfile: `${dir}${n}.js`, define: n === "screen" ? { AI_VERSION: JSON.stringify(v("ai.js")) } : {}, banner: { js: `/* Paleta. Sursa: src/paleta. ${note[n]} */` } });
+  await build({ entryPoints: [`src/paleta/${n}.js`], bundle: true, minify: true, target: n === "screen" ? ["chrome53", "safari12"] : ["chrome80", "safari14"], supported: n === "screen" ? { destructuring: true } : {}, format: "iife", charset: "utf8", legalComments: "none", outfile: `${dir}${n}.js`, define: n === "screen" ? { AI_VERSION: JSON.stringify(v("ai.js")) } : {}, banner: { js: `/* Paleta. Sursa: src/paleta. ${note[n]} */` } });
   console.log(n + ":", readFileSync(`${dir}${n}.js`).length, "octeți");
 }
 // motorul AI-ului stă lângă joc, ca să nu depindă de alt site

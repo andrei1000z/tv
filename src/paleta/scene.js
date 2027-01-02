@@ -68,8 +68,10 @@ function makeEyes(color) {
 }
 
 export class Scene {
-  constructor(canvas, { pixel = Math.min(devicePixelRatio || 1, 2) } = {}) {
-    let r; try { r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }); } catch (e) { r = new Flat(canvas, this); } this.r = r; this.canvas = canvas;
+  constructor(canvas, { pixel = Math.min(devicePixelRatio || 1, 2), tv = false } = {}) {
+    this.tv = tv; let r; try { r = new T.WebGLRenderer({ canvas, antialias: !tv, powerPreference: "high-performance" }); }
+    // o pânză atinsă de WebGL nu mai poate fi desenată altfel, chiar dacă WebGL a crăpat: e nevoie de una nouă
+    catch (e) { this.why = e; const c = canvas.cloneNode(); canvas.replaceWith(c); canvas = c; r = new Flat(canvas, this); } this.r = r; this.canvas = canvas;
     // placa video a renunțat: dacă nu-și revine repede, desenăm plat
     canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); this.lost = setTimeout(() => this.flatten(), 1500); }); canvas.addEventListener("webglcontextrestored", () => clearTimeout(this.lost));
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1;
@@ -80,7 +82,7 @@ export class Scene {
   }
   lights() {
     const s = this.s, key = this.key = new T.DirectionalLight("#fff6ea", 2.3); key.position.set(-.9, 5.2, 1.1); key.target.position.set(0, .4, -.2); key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -2.7, right: 2.7, top: 3.4, bottom: -3.4, near: 1, far: 9 }); key.shadow.radius = 5; key.shadow.bias = -.0006; key.shadow.normalBias = .012;
+    key.shadow.mapSize.set(this.tv ? 1024 : 2048, this.tv ? 1024 : 2048); Object.assign(key.shadow.camera, { left: -2.7, right: 2.7, top: 3.4, bottom: -3.4, near: 1, far: 9 }); key.shadow.radius = 5; key.shadow.bias = -.0006; key.shadow.normalBias = .012;
     this.sky = new T.HemisphereLight("#ffffff", "#ffffff", 1.5); this.rim = new T.DirectionalLight("#ffffff", 1.1); this.rim.position.set(1.8, 2.4, -3.4); this.front = new T.DirectionalLight("#ffffff", .5); this.front.position.set(.6, 1.6, 4);
     s.add(key, key.target, this.sky, this.rim, this.front);
   }
