@@ -23,7 +23,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 #lobby{position:absolute;top:0;right:0;bottom:0;left:0;padding:calc(7*var(--u)) calc(7.5*var(--u));pointer-events:none;transition:opacity .5s}
 #lobby.off{opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s}
 #head{font-size:calc(9.4*var(--u));max-width:8.6em}
-#lead{margin-top:calc(2.4*var(--u));font-size:calc(3.1*var(--u))}
+#lead{margin-top:calc(2.4*var(--u));font-size:calc(3.1*var(--u));max-width:18.6em}
 #manual{position:absolute;left:calc(7.5*var(--u));bottom:calc(5.4*var(--u));font-size:calc(2*var(--u));line-height:1.6;max-width:calc(47*var(--u));pointer-events:auto}
 #manual b{white-space:nowrap}
 #manual button{text-decoration:underline;text-underline-offset:.2em;text-decoration-thickness:.08em}
@@ -37,6 +37,12 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 #say.end #say1{font-size:calc(7.6*var(--u))}
 #hint{position:absolute;right:calc(3.5*var(--u));bottom:calc(3*var(--u));font-size:calc(1.8*var(--u));opacity:0;transition:opacity .3s;pointer-events:none}
 #hint.on{opacity:.85}
+#lobby.off~#hint{right:auto;left:50%;transform:translateX(-50%);font-size:calc(2.4*var(--u));white-space:nowrap}
+/* la pauză: ce merge și ce nu */
+#state{position:absolute;left:calc(3*var(--u));bottom:calc(3*var(--u));padding:calc(1.6*var(--u)) calc(2.2*var(--u));border-radius:calc(1.8*var(--u));background:#0d1230;font-size:calc(1.9*var(--u));line-height:1.55;opacity:0;transition:opacity .3s;pointer-events:none}
+#state.on{opacity:1}
+#state dt{float:left;clear:left;width:11.5em;opacity:.75}
+#state dd{margin-left:11.5em;font-weight:850}
 
 /* ---------- telefonul ---------- */
 #phone{position:fixed;top:0;right:0;bottom:0;left:0;background:var(--room);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
@@ -83,18 +89,17 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 #gauge circle{fill:none;stroke:currentColor;stroke-width:5;opacity:.28}
 #gauge #gaugein{opacity:1;stroke-linecap:round;stroke-dasharray:289;stroke-dashoffset:289}
 #phone #p-hold h1{font-size:clamp(28px,8vw,38px);max-width:10em}
+#phone #p-hold p{margin-top:-18px;max-width:17em;text-wrap:balance}
 #phone #p-play{padding:0}
 #p-play header{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;padding:max(20px,calc(env(safe-area-inset-top) + 8px)) 22px}
 #phone #pscore{font-weight:850;font-size:40px;line-height:1}
-#pause{width:56px;height:56px;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:50%;background:rgba(0,0,0,.14)}
+#pause,#mid{width:56px;height:56px;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:50%;background:rgba(0,0,0,.14)}
 #pause i{width:6px;height:20px;border-radius:3px;background:currentColor}
+#mid i{width:24px;height:24px;border-radius:50%;border:4px solid currentColor;background:radial-gradient(currentColor 28%,transparent 34%)}
 #phone #tip{position:absolute;left:0;right:0;bottom:max(34px,calc(env(safe-area-inset-bottom) + 20px));padding:0 40px;text-align:center;font-size:17px;transition:opacity .6s}
 #mark{position:absolute;width:84px;height:84px;margin:-42px;border-radius:50%;border:9px solid currentColor;opacity:0}
 #mark.go{animation:mark .55s ease-out}
 @keyframes mark{from{opacity:1;transform:scale(.25)}to{opacity:0;transform:scale(1.9)}}
-#thumb{position:absolute;width:150px;height:150px;margin:-75px;border-radius:50%;background:rgba(255,255,255,.28);transform:scale(0);opacity:0}
-#thumb.go{opacity:1;transform:scale(1);transition:transform .5s linear}
-#thumb.done{opacity:0;transform:scale(1.5);transition:transform .3s,opacity .3s}
 
 #p-menu,#p-dead{align-items:flex-start}
 #p-menu button:not(.big){font-size:19px;padding:10px 0;text-decoration:underline;text-underline-offset:.22em;text-decoration-thickness:2px}

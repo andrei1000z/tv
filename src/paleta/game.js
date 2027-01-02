@@ -2,9 +2,9 @@
 import { at, clearance, collide, fly, serve, shot, stroke, HL, HW, NET, R, TOP } from "./physics.js";
 
 // help, slack, wide, edge: vezi stroke() din physics.js. magnet = cât se întinde paleta singură spre minge, în metri.
-const EASY = { rate: .84, push: 0, help: 1.2, slack: 1.1, wide: .55, edge: 9, magnet: .5, grip: .16, ring: 1, early: .3, late: .17,
+const EASY = { rate: .84, push: 0, help: 1.2, slack: 1.1, wide: .55, edge: 9, magnet: .75, grip: .16, ring: 1, early: .3, late: .17,
   bot: { react: .26, speed: 1.45, T: [.66, .78], wide: .28, deep: [.74, 1], spin: 20, err: .09, stretch: .42, clever: 0 } };
-const HARD = { rate: 1, push: 3.2, help: .22, slack: .48, wide: 1, edge: 1.6, magnet: .17, grip: .125, ring: 0, early: .15, late: .09,
+const HARD = { rate: 1, push: 3.2, help: .22, slack: .48, wide: 1, edge: 1.6, magnet: .22, grip: .125, ring: 0, early: .15, late: .09,
   bot: { react: .16, speed: 2.8, T: [.37, .53], wide: .6, deep: [.62, 1.22], spin: 130, err: .022, stretch: .3, clever: .7 } };
 const mix = (a, b, k) => Array.isArray(a) ? a.map((v, i) => mix(v, b[i], k)) : typeof a === "object" ? Object.fromEntries(Object.keys(a).map(n => [n, mix(a[n], b[n], k)])) : a + (b - a) * k;
 // Mediu stă între cele două și se mută după fiecare punct, ca meciul să rămână strâns

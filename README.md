@@ -50,9 +50,9 @@ Nu sunteți destui? La amândouă jocurile puteți adăuga roboți de pe telefon
 
 ![Masa de ping-pong, botul cu ochi și scorul pictat pe perete](paleta/captura.jpg)
 
-1. Deschizi linkul pe calculator sau pe televizor. Cât te așteaptă, botul jonglează cu mingea.
+1. Deschizi linkul pe calculator sau pe televizor, pe același Wi-Fi cu telefonul. Cât te așteaptă, botul jonglează cu mingea.
 2. Scanezi paleta cu telefonul. Punctele codului cad ca niște mingi, iar paleta e a ta.
-3. Alegi nivelul și ții telefonul ca pe o paletă, cu spatele spre ecran. Îl fluturi puțin stânga-dreapta, ca jocul să-ți găsească mâna.
+3. Alegi nivelul și ții telefonul ca pe o paletă: de jos, drept, cu spatele spre ecran și cu camera din spate liberă. Stai o clipă nemișcat, apoi faci ce scrie pe ecran.
 4. Servești lovind mingea care sare în fața ta.
 
 Se joacă până la 11, la două puncte diferență. Pe Ușor, paleta se întinde singură spre minge. Pe Mediu, botul se reglează după fiecare punct, ca meciul să rămână strâns. Pe Ușor și pe Mediu, mingea se întoarce și dintr-o paletă doar ținută în drum; pe Greu trebuie să lovești.
@@ -61,13 +61,14 @@ Ca paleta să facă exact ce faci tu, jocul pune cap la cap tot ce are:
 
 | Cine | Ce știe |
 | --- | --- |
-| Senzorii telefonului | rotația pe toate părțile și mișcările iuți, imediat |
+| Giroscopul și accelerometrul telefonului | rotația pe toate părțile și mișcările iuți, imediat |
+| Busola | ține giroscopul pe direcție, altfel alunecă încet |
 | Camera laptopului, cu un AI care găsește corpul (MediaPipe Pose) | unde ții mâna, chiar dacă o miști încet |
-| Camera telefonului, pe Android (WebXR) | unde e telefonul, la câțiva milimetri |
+| Camera telefonului, pe Android (WebXR) | unde e telefonul, cel mai precis dintre toate |
 
-Merge și cu o singură sursă, iar când una se pierde, trece lin pe alta. Singur află în ce mână ții telefonul, dacă imaginea camerei vine în oglindă și cu cât întârzie. AI-ul rulează pe calculatorul tău, pe alt fir decât desenul, și nicio imagine nu pleacă nicăieri. Doar din senzori, locul mâinii e o estimare: dacă miști telefonul foarte încet, paleta nu simte.
+Paleta urmează camera telefonului, iar dacă ea nu vede, pe a laptopului. Dacă nu vede niciuna, merge unde îndrepți telefonul: același unghi dă mereu același loc, deci nu alunecă. Trecerea de la una la alta e lină. Singur află în ce mână ții telefonul, dacă imaginea camerei vine în oglindă și cu cât întârzie. AI-ul rulează pe calculatorul tău, pe alt fir decât desenul, și nicio imagine nu pleacă nicăieri.
 
-Dacă paleta nu mai stă drept, ții degetul apăsat pe telefon și se recentrează. Pe calculator, F înseamnă ecran complet, iar Spațiu pauză. Fără telefon se poate juca și cu mouse-ul.
+Dacă paleta nu e la locul ei, apeși ținta din colțul telefonului și îl ții iar drept o clipă. La pauză, ecranul mare arată ce merge și ce nu: camerele, senzorii, legătura și desenul. Pe calculator, F înseamnă ecran complet, iar Spațiu pauză. Fără telefon se poate juca și cu mouse-ul.
 
 **Cum ajunge mișcarea pe ecran.** Telefonul și ecranul se găsesc prin trei servere publice deodată (două MQTT și PeerJS), apoi vorbesc direct (WebRTC), de 60 de ori pe secundă. Merge cel mai bine cu amândouă pe același Wi-Fi. Dacă rețeaua nu lasă legătura directă, mișcarea trece prin serverele MQTT, cu o mică întârziere.
 

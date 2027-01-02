@@ -15,7 +15,7 @@ export class Eye {
   warm() {
     if (this.ai) return; this.ai = "vine"; try { this.w = new Worker(this.file); } catch (e) { this.ai = "nu"; return; }
     this.w.onerror = () => { if (this.ai === "vine") { this.ai = "nu"; this.on.change(); } };
-    this.w.onmessage = e => { const m = e.data; if (m.k === "gata" || m.k === "nu") { this.ai = m.k; if (m.e) console.warn("AI:", m.e); this.on.change(); } else if (m.k === "liber") this.idle = true; else if (m.k === "rastoarna") { this.turned = m.v; this.wait = now() + 600; this.on.change(); } else if (m.k === "om") this.take(m); };
+    this.w.onmessage = e => { const m = e.data; if (m.k === "gata" || m.k === "nu") { this.ai = m.k; if (m.e) console.warn("AI:", m.e); this.on.change(); } else if (m.k === "liber") this.idle = true; else if (m.k === "lumina") this.light = m.v; else if (m.k === "rastoarna") { this.turned = m.v; this.wait = now() + 600; this.on.change(); } else if (m.k === "om") this.take(m); };
     this.w.postMessage({ k: "start" });
   }
   // id = o anumită cameră; fără el, cea din față

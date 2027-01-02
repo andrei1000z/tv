@@ -34,7 +34,16 @@ export class Pose {
   // Direcția de acum devine „înainte”, iar locul de acum devine mijlocul
   center() {
     if (this.raw) { this.yaw = heading(this.raw); this.q = qmul(yawq(-this.yaw), this.raw); }
-    const { cam, camN } = this; this.zero(); this.cam = cam; this.camN = camN; this.mid = (this.mid + 1) & 15;
+    this.north0 = null; this.midAt = this.tq || 0; const { cam, camN } = this; this.zero(); this.cam = cam; this.camN = camN; this.mid = (this.mid + 1) & 15;
+  }
+  // Busola: giroscopul alunecă cu un grad-două pe minut, nordul nu. Contează doar cât s-a schimbat diferența dintre ele de la recentrare.
+  // Lângă boxe și laptop acul mai și minte, deci corecția intră foarte încet (cel mult 4 grade pe minut), iar o săritură a acului nu se ia în seamă.
+  north(abs, t) {
+    if (!this.raw || Math.abs(t - this.tq) > .1 || Math.hypot(...this.w) > 1.5) return; const r = qmul(abs, qinv(this.raw)), off = 2 * Math.atan2(r[1], r[3]), dt = Math.min(.5, Math.max(0, t - (this.northAt || t))); this.northAt = t;
+    if (this.north0 == null || this.sees) { this.north0 = off; this.slip = this.jump = 0; return; }
+    const gap = off - this.north0 - this.slip, d = Math.atan2(Math.sin(gap), Math.cos(gap)); this.jump = Math.abs(d) > .2 ? this.jump + dt : 0;
+    if (this.jump) { if (this.jump > 3) { this.north0 = off - this.slip; this.jump = 0; } return; }
+    this.slip += d * (1 - Math.exp(-dt / 12)); const k = Math.max(-.0012 * dt, Math.min(.0012 * dt, this.slip)); this.yaw -= k; this.north0 += k; this.slip -= k;
   }
   // Camera telefonului vede bine chiar acum
   get sees() { return this.camN > 6 && this.cam && this.tq - this.cam < .3 && (this.odd || 0) < .09; }
@@ -50,10 +59,10 @@ export class Pose {
     this.raw = raw; this.q = q; this.tq = t;
     this.turns.push([t, raw]); while (t - this.turns[0][0] > .4) this.turns.shift();
   }
-  // Giroscopul alunecă cu timpul. Când telefonul stă drept și liniștit, direcția lui nu poate fi departe de „înainte”.
+  // Telefon fără busolă: când stă drept și liniștit între lovituri, direcția lui nu poate fi foarte departe de „înainte”.
   settle(dt) {
-    if (!this.raw || this.cam && this.last - this.cam < .4 || Math.hypot(...this.w) > .6 || qrot(this.q, [0, 1, 0])[1] < .5) return;
-    const off = heading(this.q), over = Math.abs(off) - .2; if (over > 0 && over < .7) this.yaw += Math.sign(off) * over * Math.min(1, dt / 2);
+    if (!this.raw || this.tq - (this.northAt ?? -9) < 2 || this.cam && this.last - this.cam < .4 || Math.hypot(...this.w) > .6 || qrot(this.q, [0, 1, 0])[1] < .5) return;
+    const off = heading(this.q), over = Math.abs(off) - .35; if (over > 0 && over < .6) this.yaw += Math.sign(off) * over * Math.min(1, dt / 4);
   }
   get anchor() { const back = qrot(this.q, [0, 0, -1]), top = qrot(this.q, [0, 1, 0]); return [ARM.turn * back[0] + ARM.sway * top[0], ARM.lift * back[1], 0]; }
 
@@ -83,7 +92,7 @@ export class Pose {
     for (let i = 0; i < 3; i++) this.u[i] += (a[i] + this.a[i]) / 2 * dt; this.a = a;
     this.quietFor = mag < T.quiet && turn < T.turn ? this.quietFor + dt : 0;
     this.predict(a, dt);
-    const back = this.v.map(v => -v), home = this.anchor, seen = this.cam && t - this.cam < .4;
+    const back = this.v.map(v => -v), home = this.anchor, seen = this.cam && t - this.cam < 1.2;
     this.correct(1, back, this.quietFor > T.hold ? T.rest : T.slow);
     if (!seen) {
       // cât mingea e la bot, mâna se întoarce la mijloc; când se oprește acolo, se șterg și erorile adunate
@@ -110,7 +119,9 @@ export class Pose {
     if (turn != null) this.yaw -= this.turnCam - turn; // camera știe direcția sigur; giroscopul alunecă încet
     // camera e în colțul de sus al telefonului, nu la mijloc, unde sunt senzorii
     const eye = qmul(yawq(-this.turnCam - this.yaw), q), lens = qrot(eye, [.02, .035, 0]), w = qrot(yawq(-this.turnCam - this.yaw), p).map((c, i) => c - lens[i]), old = this.past.length ? past(this.past, t - this.lag) : this.p;
-    if (!this.zeroCam || t - this.cam > 3) this.zeroCam = w.map((c, i) => c - old[i]);
+    // Mijlocul: locul de la recentrare. Dacă vede abia mai târziu, nu se mai știe unde era mâna atunci; mijlocul e media primelor două secunde.
+    if (!this.zeroCam || t - this.cam > 3 && Math.hypot(...w.map((c, i) => c - this.zeroCam[i] - old[i])) > .8) { const late = t - (this.midAt || 0) > .6; this.zeroCam = w.map((c, i) => late ? c : c - old[i]); this.zeroN = late ? 1 : 99; }
+    if (this.zeroN < 60) { this.zeroN++; this.zeroCam = this.zeroCam.map((c, i) => c + (w[i] - c) / this.zeroN); }
     const T = this.T; let move = w.map((c, i) => c - this.zeroCam[i] - old[i]); const gap = Math.min(.3, Math.hypot(...move));
     // senzorii tac cât merge camera: rămâne numai ce vede ea
     if (t - (this.last || -9) > .25) { const dt = Math.max(.01, Math.min(.1, t - (this.cam || t - .033))); this.camN = t - this.cam < .3 ? this.camN + 1 : 0; this.cam = t; if (Math.hypot(...move) > .3) { this.zeroCam = this.zeroCam.map((c, i) => c + move[i]); return; } for (let i = 0; i < 3; i++) { this.v[i] += (move[i] / dt - this.v[i]) * .5; this.p[i] += move[i]; } return; }

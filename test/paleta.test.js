@@ -88,6 +88,9 @@ test("camera află singură dacă imaginea e în oglindă și în ce mână e te
     const end = out.filter(o => o[0] > 5), worst = Math.max(...end.map(o => Math.abs(o[1][0] - o[2][0]))); assert.ok(worst < .05, what + " greșește " + worst);
   }
 });
+test("camera prinde mâna și pe un calculator lent, la 7 imagini pe secundă", () => {
+  for (const fps of [15, 10, 7]) for (const mirror of [1, -1]) { const { F, out, ready } = film({ mirror, fps, move: wave, secs: 10 }), what = `${fps} pe secundă, oglindă ${mirror}`; assert.ok(F.ready, what); assert.equal(F.mirror, mirror, what); assert.ok(ready < 4, what + " a durat " + ready); const end = out.filter(o => o[0] > 7), worst = Math.max(...end.map(o => Math.abs(o[1][0] - o[2][0]))); assert.ok(worst < .09, what + " greșește " + worst); }
+});
 test("o mișcare înceată, pe care senzorii n-o simt, se vede din cameră", () => {
   const J = u => { u = Math.max(0, Math.min(1, u)); return u * u * u * (10 - 15 * u + 6 * u * u); }, slow = t => { const k = 1 - J((t - 4) / .5); return [wave(t)[0] * k + .3 * J((t - 5) / 2.5), wave(t)[1] * k, 0]; }, { out } = film({ move: slow, secs: 9 }), e = out[out.length - 1]; near(e[1][0], e[2][0], .03);
 });
@@ -107,10 +110,34 @@ test("mâinile ies în metri, oricât de departe stă omul", () => {
     const [a, b] = new Body().read(l, w, W, H); near(b.x, .3, .01); near(b.y, .2, .01); near(a.x, -.22, .01); assert.ok(b.ok);
   }
 });
-test("fără camera telefonului, paleta merge cu cea a laptopului, iar trecerea nu sare", () => {
-  const H = new Hand(1), st = (x, f) => ({ q: [0, 0, 0, 1], w: [0, 0, 0], u: [0, 0, 0], p: [x, 0, 0], v: [0, 0, 0], f }); let was = null, top = 0;
-  for (let i = 0; i < 180; i++) { const t = 1000 + i * 16; H.packet(unpack(pack(i, t / 1000, st(i < 90 ? .2 : 0, i < 90 ? 16 : 0))), t + 5); const h = H.pose(t + 6, .016, false); assert.ok(h); if (i > 60 && was != null) top = Math.max(top, Math.abs(h.p[0] - was)); was = h.p[0]; }
-  assert.ok(top < .05, String(top)); near(was, 0, .01);
+// Un telefon ținut nemișcat: n pachete, apoi unde e paleta. see(i) = camera lui vede
+const still = { w: [0, 0, 0], u: [0, 0, 0], p: [0, 0, 0], v: [0, 0, 0], f: 0 }, turned = (x, y, z, a) => { const s = Math.sin(a / 2); return [x * s, y * s, z * s, Math.cos(a / 2)]; };
+function run(H, n, at, each = () => {}) { let h; for (let i = 0; i < n; i++) { const t = 1000 + i * 16; H.packet(unpack(pack(i, t / 1000, { ...still, q: [0, 0, 0, 1], ...at(i) })), t + 5); h = H.pose(t + 6, .016, false); each(h, i); } return h; }
+// primul pachet e ținut drept: așa se face recentrarea
+const hold = (q, n = 60) => run(new Hand(1), n, i => ({ q: i ? q : [0, 0, 0, 1] }));
+test("când camera telefonului nu mai vede, paleta trece lin la unghi și înapoi, fără salt", () => {
+  const H = new Hand(1), q = turned(0, 1, 0, -.4); let was = null, top = 0; const by = new Set(), places = [];
+  run(H, 560, i => ({ q, p: [-.2, 0, 0], f: i < 90 || i > 400 ? 16 : 0 }), (h, i) => { by.add(H.by); if (i > 60 && was != null) top = Math.max(top, Math.abs(h.p[0] - was)); was = h.p[0]; if (i === 85 || i === 395 || i === 555) places.push(was); });
+  assert.deepEqual([...by], ["lens", "none"]); assert.ok(top < .06, "cel mai mare pas între două cadre: " + top); near(places[0], -.34, .02, "după cameră"); assert.ok(places[1] > .5, "după unghi " + places[1]); near(places[2], -.34, .03, "iar după cameră");
+});
+test("o clipă de orbire a camerei telefonului nu mută paleta", () => { const H = new Hand(1), xs = []; run(H, 200, i => ({ q: turned(0, 1, 0, -.4), p: [-.2, 0, 0], f: i > 100 && i < 125 ? 0 : 16 }), h => xs.push(h.p[0])); near(Math.max(...xs.slice(80)), Math.min(...xs.slice(80)), .002); assert.equal(H.by, "lens"); });
+test("fără nicio cameră, paleta merge unde îndrepți telefonul", () => {
+  const mid = hold([0, 0, 0, 1]).p; near(mid[0], 0, 1e-3); near(mid[1], HOME[1], 1e-3);
+  assert.ok(hold(turned(0, 1, 0, -.5)).p[0] > .6, "întors la dreapta"); assert.ok(hold(turned(0, 1, 0, .5)).p[0] < -.6, "întors la stânga"); assert.ok(hold(turned(0, 0, 1, -.6)).p[0] > .5, "aplecat la dreapta");
+  assert.ok(hold(turned(1, 0, 0, .4)).p[1] > HOME[1] + .2, "ridicat"); assert.ok(hold(turned(1, 0, 0, -.4)).p[1] < HOME[1] - .1, "coborât");
+});
+test("ținut puțin pe spate la recentrare, telefonul ține paleta tot la mijloc și cu fața dreaptă", () => { const q = turned(1, 0, 0, .35), H = new Hand(1), h = run(H, 60, () => ({ q })), a = qrot(h.aim, [0, 0, -1]); near(h.p[1], HOME[1], .02); near(a[1], 0, .01); });
+test("aceeași poziție dă același loc oricât ai ține-o, fără să alunece", () => { const q = turned(0, 1, 0, -.4), a = hold(q, 80).p, b = hold(q, 4000).p; a.forEach((v, i) => near(v, b[i], 1e-3)); });
+test("o rotație completă nu face paleta să sară", () => {
+  for (const ax of [[0, 1, 0], [0, 0, 1], [1, 0, 0]]) { let was = null, top = 0; run(new Hand(1), 400, i => ({ q: turned(...ax, i * .0314) }), h => { if (was) top = Math.max(top, Math.hypot(...h.p.map((v, k) => v - was[k]))); was = h.p; }); assert.ok(top < .09, ax + " " + top); }
+});
+test("în margine, paleta trimite mingea spre masă, nu afară", () => { const a = qrot(hold(turned(0, 1, 0, -.6)).aim, [0, 0, -1]); assert.ok(Math.abs(Math.atan2(a[0], -a[2])) < .25); });
+test("busola ține giroscopul pe direcție și nu se sperie de o săritură a acului", () => {
+  const Y = a => turned(0, 1, 0, a), go = (north, drift, jump) => { const P = new Pose(); let e = 0; for (let i = 0; i < 60 * 300; i++) { const t = 1 + i / 60, real = .4 * Math.sin(t * .8); P.orient(Y(real + t * drift), t); if (!i) P.center(); if (north && i % 6 === 0) P.north(Y(real + 1 + (jump && t > 90 ? .5 : 0)), t); e = Math.abs(heading(P.q) - real + .4 * Math.sin(.8)) * 57.3; } return e; };
+  assert.ok(go(false, .0006) > 9); assert.ok(go(true, .0006) < 2, "cu busolă " + go(true, .0006)); assert.ok(go(true, .0006, true) < 3, "cu săritură " + go(true, .0006, true));
+});
+test("camera telefonului care prinde abia mai târziu ia mijlocul din primele secunde", () => {
+  const P = new Pose(), q = fromAngles(30, 88, 0); let t = 5; for (let i = 0; i < 200; i++) { t += 1 / 60; P.orient(q, t); if (i === 20) P.center(); } for (let i = 0; i < 300; i++) { t += 1 / 30; P.camera([1.5 + .25 * Math.sin(i / 6), 1, 0], q, t); } assert.ok(P.sees); let m = 0; for (let i = 300; i < 338; i++) { t += 1 / 30; P.camera([1.5 + .25 * Math.sin(i / 6), 1, 0], q, t); m = Math.max(m, Math.hypot(...P.p)); } assert.ok(m > .2 && m < .32, "cât se depărtează de mijloc: " + m);
 });
 test("camera telefonului ține singură paleta și dacă senzorii tac", () => {
   const P = new Pose(), q = fromAngles(30, 88, 0); for (let i = 0; i < 80; i++) { if (i === 20) P.center(); P.camera([.2 * Math.sin(i / 12), 1, 0], q, 5 + i / 30); } assert.ok(P.sees); const s = P.state; assert.equal(s.f & 16, 16); near(Math.hypot(...s.p), .2 * Math.abs(Math.sin(79 / 12) - Math.sin(20 / 12)), .02); assert.ok(Math.hypot(...s.v) < .6);

@@ -132,7 +132,8 @@ export class PhoneLink extends Base {
     if (this.closed) return;
     const t = now(), was = this.state; if (this.linked && this.state === "search") this.state = "on";
     if (this.state !== "busy" || t - this.busyAt > 3000) { if (!this.linked || force && !this.direct) { this.state = this.linked ? "on" : "search"; this.post({ k: "hi", id: this.id, f: this.met ? 0 : 1 }); } else this.state = "on"; }
-    if (this.linked) this.send({ c: "beat" });
+    // o filă uitată în spate nu ține locul ocupat
+    if (this.linked && !document.hidden) this.send({ c: "beat" });
     // dacă ecranul nu răspunde prin MQTT, propunerea pleacă oricum, prin PeerJS
     if (!this.direct && this.state !== "busy" && (this.linked ? !this.triedAt || t - this.triedAt > (this.tries > 2 ? 20000 : 7000) : this.door && this.door.up && (!this.triedAt || t - this.triedAt > 6000))) this.offer();
     if (was !== this.state) this.changed();

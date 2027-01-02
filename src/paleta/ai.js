@@ -20,9 +20,15 @@ async function load(k) {
 }
 async function start() { for (const k of ["full", "lite"]) try { man = await load(k); kind = k; return postMessage({ k: "gata" }); } catch (e) { if (k === "lite") postMessage({ k: "nu", e: String(e && e.message || e) }); } }
 
+// Cât de luminoasă e camera (0–1), ca să-i putem spune omului să aprindă lumina
+let lamp = null, turns = 0;
+function light(f) {
+  if (turns++ % 30) return;
+  try { lamp = lamp || new OffscreenCanvas(16, 9).getContext("2d", { willReadFrequently: true }); lamp.drawImage(f, 0, 0, 16, 9); const d = lamp.getImageData(0, 0, 16, 9).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; postMessage({ k: "lumina", v: s / d.length * 4 / 255 }); } catch (e) {}
+}
 // t = clipa imaginii, în milisecunde de ceas
 function look(f, t) {
-  if (!man || ++n % every) return; const a = performance.now(); last = Math.max(last + 1, Math.round(t - performance.timeOrigin) + 10); let r; try { r = man.detectForVideo(view(f), last); fails = 0; } catch (e) { if (++fails > 2) soft = true; return; }
+  light(f); if (!man || ++n % every) return; const a = performance.now(); last = Math.max(last + 1, Math.round(t - performance.timeOrigin) + 10); let r; try { r = man.detectForVideo(view(f), last); fails = 0; } catch (e) { if (++fails > 2) soft = true; return; }
   const ms = performance.now() - a, l = r.landmarks[0], w = r.worldLandmarks[0]; if (!l || !w) { if (++empty % 75 === 0) soft = !soft; return postMessage({ k: "om", t, ms }); } empty = 0;
   // nasul sub umeri, cadru după cadru: imaginea e răsturnată
   over = l[0].y > (l[11].y + l[12].y) / 2 + .04 ? over + 1 : 0; if (over > 12) { over = 0; turned = !turned; postMessage({ k: "rastoarna", v: turned }); }
