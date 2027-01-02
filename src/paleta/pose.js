@@ -26,17 +26,22 @@ const ARM = { turn: .42, sway: .3, lift: .18 };
 export const TUNE = { acc: .6, wander: .4, memory: 1.5, arm: 5, rest: .05, slow: 10, quiet: .5, turn: .8, hold: .08, lean: .3, calm: .45, busy: 1, near: .5, speed: 5, fix: 2 };
 
 export class Pose {
-  constructor(tune = TUNE) { this.T = tune; this.yaw = 0; this.lag = .05; this.lags = new Float64Array(13); this.turns = []; this.q = [0, 0, 0, 1]; this.raw = null; this.w = [0, 0, 0]; this.sign = 0; this.signs = 0; this.zero(); }
+  constructor(tune = TUNE) { this.T = tune; this.yaw = 0; this.lag = .05; this.lags = new Float64Array(13); this.turns = []; this.q = [0, 0, 0, 1]; this.raw = null; this.w = [0, 0, 0]; this.sign = 0; this.signs = 0; this.u = [0, 0, 0]; this.a = [0, 0, 0]; this.mid = 0; this.zero(); }
   zero() {
-    this.p = [0, 0, 0]; this.v = [0, 0, 0]; this.b = [0, 0, 0]; this.quietFor = 0; this.last = 0; this.past = []; this.cam = null; this.zeroCam = null;
+    this.p = [0, 0, 0]; this.v = [0, 0, 0]; this.b = [0, 0, 0]; this.quietFor = 0; this.last = 0; this.past = []; this.cam = null; this.zeroCam = null; this.camN = 0;
     this.C = [1e-4, 0, 0, 1e-3, 0, this.T.wander ** 2]; // incertitudinea: pp, pv, pb, vv, vb, bb
   }
   // Direcția de acum devine „înainte”, iar locul de acum devine mijlocul
   center() {
     if (this.raw) { this.yaw = heading(this.raw); this.q = qmul(yawq(-this.yaw), this.raw); }
-    this.zero();
+    const { cam, camN } = this; this.zero(); this.cam = cam; this.camN = camN; this.mid = (this.mid + 1) & 15;
   }
-  orient(raw, t) {
+  // Camera telefonului vede bine chiar acum
+  get sees() { return this.camN > 6 && this.cam && this.tq - this.cam < .3 && (this.odd || 0) < .09; }
+  // Ce pleacă spre ecran: rotația, mișcarea simțită, locul socotit aici și semnele (numărul recentrării; 16 = camera telefonului vede)
+  get state() { return { q: this.q, w: this.w, u: this.u, p: this.p, v: this.v, f: this.mid | (this.sees ? 16 : 0) }; }
+  orient(raw, t, own = true) {
+    if (own) this.tg = t; // rotația vine de la giroscop, nu de la cameră
     const q = qmul(yawq(-this.yaw), raw);
     if (this.raw && t > this.tq) {
       const dt = Math.min(.1, t - this.tq), d = qmul(q, qinv(this.q)), s = d[3] < 0 ? -2 : 2, k = Math.min(1, dt / .02);
@@ -75,11 +80,12 @@ export class Pose {
     const sg = this.sign < 0 ? -1 : 1, T = this.T, dt = this.last ? Math.max(0, Math.min(.05, t - this.last)) : 0;
     this.last = t; if (!dt) return;
     const a = qrot(this.q, acc).map(c => c * sg), mag = Math.hypot(...a), turn = Math.hypot(...this.w);
+    for (let i = 0; i < 3; i++) this.u[i] += (a[i] + this.a[i]) / 2 * dt; this.a = a;
     this.quietFor = mag < T.quiet && turn < T.turn ? this.quietFor + dt : 0;
     this.predict(a, dt);
     const back = this.v.map(v => -v), home = this.anchor, seen = this.cam && t - this.cam < .4;
     this.correct(1, back, this.quietFor > T.hold ? T.rest : T.slow);
-    if (!seen && !this.free) { // free: camera laptopului ține locul, aici contează doar mișcarea
+    if (!seen) {
       // cât mingea e la bot, mâna se întoarce la mijloc; când se oprește acolo, se șterg și erorile adunate
       if (this.relax && this.quietFor > T.hold) {
         const k = 1 - Math.exp(-dt / T.calm); for (let i = 0; i < 3; i++) this.p[i] += (home[i] * T.lean - this.p[i]) * k;
@@ -91,7 +97,7 @@ export class Pose {
 
   // Locul văzut de camera telefonului (WebXR). Vine cu întârziere, deci se compară cu locul de atunci, nu cu cel de acum.
   camera(p, q, t) {
-    if (!this.raw || !this.turns.length || t - this.tq > .25) this.orient(q, t);
+    if (!this.raw || !this.turns.length || t - (this.tg ?? -9) > .25) this.orient(q, t, false);
     // întârzierea camerei se află singură: cea la care rotația văzută seamănă cel mai bine cu giroscopul
     if (this.turnCam != null && Math.hypot(...this.w) > .8) {
       const L = this.lags, c = qmul(yawq(-this.turnCam), q); let k = 1;
@@ -102,10 +108,17 @@ export class Pose {
     const r = qmul(q, qinv(past(this.turns, t - this.lag))), off = 2 * Math.atan2(r[1], r[3]), turn = this.turnCam;
     this.turnCam = turn == null ? off : turn + Math.atan2(Math.sin(off - turn), Math.cos(off - turn)) * .06;
     if (turn != null) this.yaw -= this.turnCam - turn; // camera știe direcția sigur; giroscopul alunecă încet
-    const w = qrot(yawq(-this.turnCam - this.yaw), p), old = this.past.length ? past(this.past, t - this.lag) : this.p;
+    // camera e în colțul de sus al telefonului, nu la mijloc, unde sunt senzorii
+    const eye = qmul(yawq(-this.turnCam - this.yaw), q), lens = qrot(eye, [.02, .035, 0]), w = qrot(yawq(-this.turnCam - this.yaw), p).map((c, i) => c - lens[i]), old = this.past.length ? past(this.past, t - this.lag) : this.p;
     if (!this.zeroCam || t - this.cam > 3) this.zeroCam = w.map((c, i) => c - old[i]);
-    this.cam = t;
-    const T = this.T, move = w.map((c, i) => c - this.zeroCam[i] - old[i]);
+    const T = this.T; let move = w.map((c, i) => c - this.zeroCam[i] - old[i]); const gap = Math.min(.3, Math.hypot(...move));
+    // senzorii tac cât merge camera: rămâne numai ce vede ea
+    if (t - (this.last || -9) > .25) { const dt = Math.max(.01, Math.min(.1, t - (this.cam || t - .033))); this.camN = t - this.cam < .3 ? this.camN + 1 : 0; this.cam = t; if (Math.hypot(...move) > .3) { this.zeroCam = this.zeroCam.map((c, i) => c + move[i]); return; } for (let i = 0; i < 3; i++) { this.v[i] += (move[i] / dt - this.v[i]) * .5; this.p[i] += move[i]; } return; }
+    // telefonul și-a regăsit locul în cameră și sare cu totul: salt în hartă, nu în mână
+    if (t - this.cam < .2 && Math.hypot(...move) > .14) { this.zeroCam = this.zeroCam.map((c, i) => c + move[i]); move = [0, 0, 0]; }
+    this.camN = t - this.cam < .3 ? this.camN + 1 : 0; this.cam = t;
+    // dacă ce vede nu se potrivește cu ce simt senzorii, nu e de crezut (e întuneric sau camera e acoperită)
+    this.odd = (this.odd || 0) * .95 + gap * .05;
     // corecția se aplică la momentul imaginii și se duce până în prezent
     for (const o of this.past) { const d = Math.max(0, o[0] - t + this.lag); for (let i = 0; i < 3; i++) o[1][i] += move[i] * (T.near + T.speed * d); }
     for (let i = 0; i < 3; i++) { this.p[i] += move[i] * (T.near + T.speed * this.lag); this.v[i] += move[i] * T.speed; this.b[i] -= move[i] * T.fix; }

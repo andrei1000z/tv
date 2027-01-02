@@ -2,9 +2,9 @@
 import { at, clearance, collide, fly, serve, shot, stroke, HL, HW, NET, R, TOP } from "./physics.js";
 
 // help, slack, wide, edge: vezi stroke() din physics.js. magnet = cât se întinde paleta singură spre minge, în metri.
-const EASY = { rate: .84, push: 2.7, help: 1.2, slack: 1.1, wide: .55, edge: 9, magnet: .5, grip: .16, ring: 1, early: .3, late: .17,
-  bot: { react: .26, speed: 1.15, T: [.66, .78], wide: .28, deep: [.74, 1], spin: 20, err: .13, stretch: .5, clever: 0 } };
-const HARD = { rate: 1, push: 3.2, help: .22, slack: .48, wide: 1, edge: 1.6, magnet: .13, grip: .125, ring: 0, early: .15, late: .09,
+const EASY = { rate: .84, push: 0, help: 1.2, slack: 1.1, wide: .55, edge: 9, magnet: .5, grip: .16, ring: 1, early: .3, late: .17,
+  bot: { react: .26, speed: 1.45, T: [.66, .78], wide: .28, deep: [.74, 1], spin: 20, err: .09, stretch: .42, clever: 0 } };
+const HARD = { rate: 1, push: 3.2, help: .22, slack: .48, wide: 1, edge: 1.6, magnet: .17, grip: .125, ring: 0, early: .15, late: .09,
   bot: { react: .16, speed: 2.8, T: [.37, .53], wide: .6, deep: [.62, 1.22], spin: 130, err: .022, stretch: .3, clever: .7 } };
 const mix = (a, b, k) => Array.isArray(a) ? a.map((v, i) => mix(v, b[i], k)) : typeof a === "object" ? Object.fromEntries(Object.keys(a).map(n => [n, mix(a[n], b[n], k)])) : a + (b - a) * k;
 // Mediu stă între cele două și se mută după fiecare punct, ca meciul să rămână strâns
@@ -114,8 +114,8 @@ export class Game {
     const k = Math.floor(t / BEAT + .5), u = t / BEAT + .5 - k, y = SPOT[1] + 4 * HOP * u * (1 - u), b = [SPOT[0], y, SPOT[2], 0, 4 * HOP * (1 - 2 * u) / BEAT, 0, 0, 0, 0];
     if (k !== this.beat) { if (this.beat >= 0) this.on("bounce", { x: b[0], z: b[2], v: 1.6, side: 1, serve: true }); this.beat = k; }
     this.ball.s = b; this.moveBot();
-    const v = this.swing(), fast = smooth((-v[2] - .4) / 1.8), near = Math.max(fast, smooth(1 - (this.pad.p[2] - SPOT[2] - .06) / .34));
-    this.magnet([b[0], Math.max(b[1], TOP + .1), b[2]], real, near, fast);
+    const v = this.swing(), fast = smooth((-v[2] - .35) / 1.1), near = Math.max(fast, smooth(1 - (this.pad.p[2] - SPOT[2] - .06) / .34));
+    this.magnet([b[0], Math.max(b[1], TOP + .1), b[2]], real, near, fast, 1);
     const c = this.reach, gap = Math.hypot(c[0] - b[0], c[1] - b[1]);
     if (t > .25 && c[2] - b[2] < .05 + Math.max(0, -v[2]) * .025 && c[2] - b[2] > -.5 && -v[2] > .45 && gap < this.L.grip + .12) {
       if (this.phase === "over") { this.again = false; this.start(); this.phase = "serve"; this.turn = 0; this.first = 0; }
@@ -285,11 +285,12 @@ export class Game {
   }
 
   // Paleta se întinde puțin spre minge. Resort amortizat critic, ca să nu se vadă.
-  magnet(b, real, k = 0, lunge) {
-    const p = this.pad.p, lim = this.L.magnet * (this.exact ? .75 : 1); let to = [0, 0, 0];
+  // slack = cât greșește urmărirea de acum: cu atât se întinde mai mult
+  magnet(b, real, k = 0, lunge, far) {
+    const p = this.pad.p, lim = far || this.L.magnet + (this.slack || 0); let to = [0, 0, 0];
     if (b && k > 0) {
       const d = [b[0] - p[0], b[1] - p[1]], l = Math.hypot(d[0], d[1]), f = l > lim ? lim / l : 1;
-      to = [d[0] * f * k, d[1] * f * k, lunge == null ? clamp(b[2] - p[2], 0, .35) * k : clamp(b[2] - p[2], -.3, 0) * lunge];
+      to = [d[0] * f * k, d[1] * f * k, lunge == null ? clamp(b[2] - p[2], 0, .35) * k : clamp(b[2] - p[2], -.42, 0) * lunge];
     }
     const w = b && k > 0 ? 34 : 9;
     for (let i = 0; i < 3; i++) { const a = w * w * (to[i] - this.pull[i]) - 2 * w * this.pullV[i]; this.pullV[i] += a * real; this.pull[i] += this.pullV[i] * real; }

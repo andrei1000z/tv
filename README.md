@@ -52,15 +52,22 @@ Nu sunteți destui? La amândouă jocurile puteți adăuga roboți de pe telefon
 
 1. Deschizi linkul pe calculator sau pe televizor. Cât te așteaptă, botul jonglează cu mingea.
 2. Scanezi paleta cu telefonul. Punctele codului cad ca niște mingi, iar paleta e a ta.
-3. Alegi nivelul, ții telefonul drept, cu spatele spre ecran, și servești lovind mingea care sare în fața ta.
+3. Alegi nivelul și ții telefonul ca pe o paletă, cu spatele spre ecran. Îl fluturi puțin stânga-dreapta, ca jocul să-ți găsească mâna.
+4. Servești lovind mingea care sare în fața ta.
 
-Se joacă până la 11, la două puncte diferență. Pe Ușor, paleta se întinde singură spre minge. Pe Mediu, botul se reglează după fiecare punct, ca meciul să rămână strâns. Pe Greu te descurci aproape singur. O paletă ținută pe loc nu trece mingea: trebuie să lovești.
+Se joacă până la 11, la două puncte diferență. Pe Ușor, paleta se întinde singură spre minge. Pe Mediu, botul se reglează după fiecare punct, ca meciul să rămână strâns. Pe Ușor și pe Mediu, mingea se întoarce și dintr-o paletă doar ținută în drum; pe Greu trebuie să lovești.
+
+Ca paleta să facă exact ce faci tu, jocul pune cap la cap tot ce are:
+
+| Cine | Ce știe |
+| --- | --- |
+| Senzorii telefonului | rotația pe toate părțile și mișcările iuți, imediat |
+| Camera laptopului, cu un AI care găsește corpul (MediaPipe Pose) | unde ții mâna, chiar dacă o miști încet |
+| Camera telefonului, pe Android (WebXR) | unde e telefonul, la câțiva milimetri |
+
+Merge și cu o singură sursă, iar când una se pierde, trece lin pe alta. Singur află în ce mână ții telefonul, dacă imaginea camerei vine în oglindă și cu cât întârzie. AI-ul rulează pe calculatorul tău, pe alt fir decât desenul, și nicio imagine nu pleacă nicăieri. Doar din senzori, locul mâinii e o estimare: dacă miști telefonul foarte încet, paleta nu simte.
 
 Dacă paleta nu mai stă drept, ții degetul apăsat pe telefon și se recentrează. Pe calculator, F înseamnă ecran complet, iar Spațiu pauză. Fără telefon se poate juca și cu mouse-ul.
-
-**Cum știe ecranul unde e paleta.** Dacă laptopul are cameră, ții telefonul cu ecranul spre ea. Ecranul telefonului clipește, camera îi învață culoarea și apoi îl urmărește; un AI de mâini (MediaPipe) preia când nu se mai vede, iar senzorii acoperă mișcările iuți și întârzierea. Imaginea nu pleacă din calculator.
-
-Fără cameră, rămân senzorii. Rotația vine de la giroscop, la 360°. Locul se calculează din accelerometru: mișcările iuți se adună, iar poziția brațului, dedusă din rotație, ține paleta să nu plutească. E o estimare, nu o măsurătoare. Pe telefoanele Android cu ARCore există și „Urmărire cu camera”: telefonul își vede mișcarea prin cameră, iar paleta se mută exact cât muți mâna. Imaginea nu pleacă din telefon.
 
 **Cum ajunge mișcarea pe ecran.** Telefonul și ecranul se găsesc prin trei servere publice deodată (două MQTT și PeerJS), apoi vorbesc direct (WebRTC), de 60 de ori pe secundă. Merge cel mai bine cu amândouă pe același Wi-Fi. Dacă rețeaua nu lasă legătura directă, mișcarea trece prin serverele MQTT, cu o mică întârziere.
 
@@ -76,8 +83,9 @@ Pagina e statică și se ține pe GitHub Pages. Aceeași adresă e televizor pe 
 | `src/bloc/board.js` | „Bloc cu bloc”: cartierele, prețurile, chiriile, cărțile și poveștile. Aici le schimbi. |
 | `src/bloc/game.js`, `src/bloc/tv.js`, `src/bloc/phone.js` | „Bloc cu bloc”: regulile, televizorul, telefonul |
 | `src/bloc/look.js`, `src/bloc/icons.js` | „Bloc cu bloc”: culorile jucătorilor și pictogramele |
-| `src/paleta/pose.js`, `src/paleta/xr.js` | „Paleta”: unde e telefonul și cum e întors, din senzori sau din cameră |
-| `src/paleta/eye.js`, `src/paleta/track.js`, `src/paleta/fuse.js` | „Paleta”: camera laptopului, găsirea telefonului în imagine și îmbinarea cu senzorii |
+| `src/paleta/pose.js`, `src/paleta/xr.js` | „Paleta”: pe telefon, unde e și cum e întors, din senzori și din camera lui |
+| `src/paleta/eye.js`, `src/paleta/ai.js`, `src/paleta/body.js` | „Paleta”: camera laptopului, firul AI-ului și mâinile găsite în imagine |
+| `src/paleta/fuse.js`, `src/paleta/hand.js` | „Paleta”: camera și senzorii puși cap la cap, apoi paleta de pe ecran |
 | `src/paleta/link.js` | „Paleta”: legătura directă dintre telefon și ecran |
 | `src/paleta/physics.js`, `src/paleta/game.js` | „Paleta”: mingea, regulile, botul. Nivelurile se reglează din `EASY` și `HARD`. |
 | `src/paleta/scene.js`, `src/paleta/sound.js` | „Paleta”: sala, masa, paletele și sunetele, toate făcute din cod |
@@ -93,7 +101,7 @@ npm test
 npm run build
 ```
 
-`npm run build` scrie `app.js` și `bloc/app.js`, pe care le înțeleg și browserele vechi de televizor, apoi `paleta/screen.js` și `paleta/phone.js`. Unde nu există WebGL sau placa video nu face față, „Paleta” se desenează plat, din `src/paleta/flat.js`.
+`npm run build` scrie `app.js` și `bloc/app.js`, pe care le înțeleg și browserele vechi de televizor, apoi `paleta/screen.js`, `paleta/phone.js` și `paleta/ai.js`. Motorul AI-ului se copiază în `paleta/ai` din pachetul `@mediapipe/tasks-vision`, lângă cele două modele luate de la Google. Unde nu există WebGL sau placa video nu face față, „Paleta” se desenează plat, din `src/paleta/flat.js`.
 
 ## Mulțumiri
 

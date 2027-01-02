@@ -113,6 +113,9 @@ export class Scene {
     // dâra mingii
     const n = this.trailN = 26, g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(new Float32Array(n * 6), 3)); const a = new Float32Array(n * 2), idx = []; for (let i = 0; i < n; i++) { a[i * 2] = a[i * 2 + 1] = (1 - i / (n - 1)) ** 1.6; if (i < n - 1) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); } g.setAttribute("fade", new T.BufferAttribute(a, 1)); g.setIndex(idx);
     this.trailMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { c: { value: col("#ffffff") }, k: { value: .5 } }, vertexShader: "attribute float fade; varying float f; void main(){ f = fade; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", fragmentShader: "uniform vec3 c; uniform float k; varying float f; void main(){ gl_FragColor = vec4(c, f * k); }" });
+    // dâra paletei: se vede doar când dai tare
+    const m = this.swishN = 26, h = new T.BufferGeometry(), fade = new Float32Array(m * 2), ix = []; h.setAttribute("position", new T.BufferAttribute(new Float32Array(m * 6), 3)); for (let i = 0; i < m; i++) { fade[i * 2] = (1 - i / (m - 1)) ** 1.5 * Math.min(1, i / (m * .16)); fade[i * 2 + 1] = fade[i * 2] * .55; if (i < m - 1) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); } h.setAttribute("fade", new T.BufferAttribute(fade, 1)); h.setIndex(ix);
+    this.swishMat = this.trailMat.clone(); this.swish = new T.Mesh(h, this.swishMat); this.swish.frustumCulled = false; this.swish.visible = false; this.swings = []; this.fast = 0; this.s.add(this.swish);
     this.trail = new T.Mesh(g, this.trailMat); this.trail.frustumCulled = false; this.past = []; this.s.add(this.trail);
     // umbra de sub minge, ca să se vadă cât de sus e
     const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(.35, "rgba(255,255,255,.75)"); gr.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
@@ -210,6 +213,8 @@ export class Scene {
     this.you.scale.setScalar(YOU * lerp(size, 1, e));
     const white = this.code && this.code.visible ? 1 : this.flip != null && this.flip < .3 ? 1 : 0; this.blank = white; const f = this.you.userData.front.material; f.emissive.copy(white ? WHITE : this.now.you); f.emissiveIntensity = white ? .62 : .1; f.color.copy(white ? WHITE : this.now.you);
 
+    this.sweep(dt, mode !== "lobby" && w.you && e > .9);
+
     // botul: ochii caută mingea, pleoapele spun ce simte
     const b = w.bot; this.place(this.them, b.p, b.n, [b.lean || 0, 1, b.n[1] > .6 ? -1.2 : 0]);
     const look = V(...w.ball).sub(this.them.position).applyQuaternion(this.them.quaternion.clone().invert()).normalize(), E = this.eye, M = { calm: [.72, 1, 0], focus: [.16, .55, .3], happy: [.95, -.12, 0], sad: [.3, .9, -.42], wow: [1.3, 1.3, 0] }[b.mood] || [.72, 1, 0], q = 1 - Math.exp(-dt * 11);
@@ -233,6 +238,15 @@ export class Scene {
     const life = Math.min(.17, P[0][0] - P[P.length - 1][0]); let prev = null;
     for (let i = 0; i < n; i++) { at(P[0][0] - life * i / (n - 1), p); if (i < n - 1) { at(P[0][0] - life * (i + 1) / (n - 1), q); dir.copy(p).sub(q); } if (dir.lengthSq() > 1e-9) { to.copy(this.cam.position).sub(p); side.crossVectors(dir, to).normalize(); } const w = R * 1.15 * (1 - i / (n - 1) * .85); a.setXYZ(i * 2, p.x + side.x * w, p.y + side.y * w, p.z + side.z * w); a.setXYZ(i * 2 + 1, p.x - side.x * w, p.y - side.y * w, p.z - side.z * w); }
     a.needsUpdate = true; this.trailMat.uniforms.k.value = .28 + .45 * fast; this.trailMat.uniforms.c.value.lerp(fast > .6 && tint ? tint : WHITE, .3); this.trail.visible = life > .02;
+  }
+  sweep(dt, on) {
+    const S = this.swings, s = this.time, k = YOU; if (!on) { S.length = 0; this.swish.visible = false; this.fast = 0; return; }
+    const back = this.you.position.clone().sub(this.cam.position).normalize().multiplyScalar(.07).add(this.you.position), top = V(0, .078 * k, 0).applyQuaternion(this.you.quaternion).add(back), low = V(0, -.055 * k, 0).applyQuaternion(this.you.quaternion).add(back), was = S[0]; // puțin în spatele paletei, ca să nu treacă peste ea
+    S.unshift([s, top.x, top.y, top.z, low.x, low.y, low.z]); while (S.length > 3 && s - S[S.length - 1][0] > .2) S.pop();
+    const v = was ? Math.hypot(top.x - was[1], top.y - was[2], top.z - was[3]) / Math.max(.004, dt) : 0; this.fast = lerp(this.fast, ease((v - 1.7) / 2.6), 1 - Math.exp(-dt * (v > 1.7 ? 34 : 9))); this.swish.visible = this.fast > .02 && S.length > 3; if (!this.swish.visible) return;
+    const a = this.swish.geometry.attributes.position, n = this.swishN, life = Math.min(.15, s - S[S.length - 1][0]); let j = 0;
+    for (let i = 0; i < n; i++) { const t = s - life * i / (n - 1); while (j < S.length - 2 && S[j + 1][0] > t) j++; const A = S[Math.max(0, j - 1)], B = S[j], C = S[j + 1], D = S[Math.min(S.length - 1, j + 2)], u = Math.max(0, Math.min(1, (B[0] - t) / Math.max(1e-4, B[0] - C[0]))), c = q => .5 * (2 * B[q] + (C[q] - A[q]) * u + (2 * A[q] - 5 * B[q] + 4 * C[q] - D[q]) * u * u + (3 * B[q] - A[q] - 3 * C[q] + D[q]) * u * u * u); a.setXYZ(i * 2, c(1), c(2), c(3)); a.setXYZ(i * 2 + 1, c(4), c(5), c(6)); }
+    a.needsUpdate = true; this.swishMat.uniforms.k.value = this.fast * .8; this.swishMat.uniforms.c.value.copy(this.now.you).lerp(WHITE, .5);
   }
   place(o, p, n, up, k = 1) { const z = V(...n).normalize(), y = V(...up), x = V().crossVectors(y, z).normalize(); y.crossVectors(z, x); o.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z)); o.position.set(...p); }
   render() { try { this.r.render(this.s, this.cam); } catch (e) { if (this.r.flat) throw e; this.flatten(); } }

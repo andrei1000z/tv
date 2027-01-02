@@ -16,16 +16,19 @@ async function harden(code) {
   return Array.from(new Uint8Array(bits), b => b.toString(16).padStart(2, "0")).join("");
 }
 
-// Poziția paletei, 30 de octeți: număr, timp, rotație, loc, viteză, viteză de rotire
-export function pack(n, t, q, p, v, w) {
-  const b = new ArrayBuffer(30), d = new DataView(b), i16 = (at, x) => d.setInt16(at, Math.max(-32767, Math.min(32767, Math.round(x))));
-  d.setUint16(0, n & 65535); d.setUint16(2, Math.round(t * 1000) & 65535);
-  q.forEach((x, i) => i16(4 + i * 2, x * 32767)); p.forEach((x, i) => i16(12 + i * 2, x * 5000)); v.forEach((x, i) => i16(18 + i * 2, x * 1500)); w.forEach((x, i) => i16(24 + i * 2, x * 600)); return b;
+// Ce simte telefonul, 38 de octeți: număr, clipă, rotație, viteza de rotire, viteza adunată din accelerații, locul și viteza socotite de telefon, semne.
+// Viteza adunată (u) se tot rotește în jurul lui 65 m/s: diferența dintre două pachete e bună și dacă între ele s-au pierdut altele.
+export const SIZE = 38;
+export function pack(n, t, o) {
+  const b = new ArrayBuffer(SIZE), d = new DataView(b), i16 = (at, L, k) => L.forEach((x, i) => d.setInt16(at + i * 2, Math.max(-32767, Math.min(32767, Math.round(x * k)))));
+  d.setUint16(0, n & 65535); d.setUint16(2, Math.round(t * 1000) & 65535); i16(4, o.q, 32767); i16(12, o.w, 600); o.u.forEach((x, i) => d.setUint16(18 + i * 2, Math.round(x * 1000) & 65535)); i16(24, o.p, 5000); i16(30, o.v, 1500); d.setUint16(36, o.f); return b;
 }
 export function unpack(b) {
   const d = new DataView(b), take = (at, n, k) => Array.from({ length: n }, (_, i) => d.getInt16(at + i * 2) / k), q = take(4, 4, 32767), l = Math.hypot(...q) || 1;
-  return { n: d.getUint16(0), ms: d.getUint16(2), q: q.map(x => x / l), p: take(12, 3, 5000), v: take(18, 3, 1500), w: take(24, 3, 600) };
+  return { n: d.getUint16(0), ms: d.getUint16(2), q: q.map(x => x / l), w: take(12, 3, 600), u: [0, 1, 2].map(i => d.getUint16(18 + i * 2)), p: take(24, 3, 5000), v: take(30, 3, 1500), f: d.getUint16(36) };
 }
+// Cu cât s-a schimbat viteza între două pachete, în m/s
+export const gain = (a, b) => a.map((x, i) => (((b[i] - x + 32768) & 65535) - 32768) / 1000);
 
 // A treia cale, pe portul 443, ca orice pagină web: serverul public PeerJS. Merge și unde celelalte porturi sunt închise.
 // Duce doar ce e făcut să ducă: propunerile prin care două browsere ajung să vorbească direct.
@@ -68,7 +71,7 @@ class Base {
     const shut = () => { if (this.pc === pc && this.direct) { this.direct = false; this.changed(); this.lostDirect(); } };
     sure.binaryType = fast.binaryType = "arraybuffer"; sure.onopen = fast.onopen = open; sure.onclose = fast.onclose = shut;
     sure.onmessage = e => { this.heard = now(); let m; try { m = JSON.parse(e.data); } catch (x) { return; } this.take(m); };
-    fast.onmessage = e => { this.heard = now(); if (e.data.byteLength === 30) this.on.pose && this.on.pose(unpack(e.data), now()); };
+    fast.onmessage = e => { this.heard = now(); if (e.data.byteLength === SIZE) this.on.pose && this.on.pose(unpack(e.data), now()); };
     open();
   }
   lostDirect() {}
@@ -103,7 +106,7 @@ export class ScreenLink extends Base {
     this.heard = now();
     if (m.k === "hi") { this.post({ k: "ok", to: m.id }); this.changed(); }
     else if (m.k === "m") this.take(m.m);
-    else if (m.k === "q" && !this.direct) { const b = Uint8Array.from(atob(m.q), c => c.charCodeAt(0)).buffer; this.on.pose && this.on.pose(unpack(b), now()); }
+    else if (m.k === "q" && !this.direct) { const b = Uint8Array.from(atob(m.q), c => c.charCodeAt(0)).buffer; if (b.byteLength === SIZE && this.on.pose) this.on.pose(unpack(b), now()); }
     else if (m.k === "ice") this.ice(m);
     else if (m.k === "sdp") this.accept(m);
   }
@@ -159,8 +162,8 @@ export class PhoneLink extends Base {
     try { await pc.setLocalDescription(await pc.createOffer()); if (this.pc !== pc) return; this.relay({ k: "sdp", id: this.id, a, d: pc.localDescription.toJSON() }, this.room); sent = true; early.forEach(c => this.relay(c, this.room)); } catch (e) {}
   }
   lostDirect() { this.triedAt = 0; this.tries = 0; this.tick(true); }
-  pose(t, q, p, v, w) {
-    const b = pack(++this.n, t, q, p, v, w);
+  pose(t, o) {
+    const b = pack(++this.n, t, o);
     if (this.direct && this.fast.readyState === "open") { if (this.fast.bufferedAmount < 2000) { try { this.fast.send(b); } catch (e) {} } return; }
     // prin servere ajunge mai rar, ca să nu le încarce
     if (now() - this.lastPose < 36 || !this.net.up) return;

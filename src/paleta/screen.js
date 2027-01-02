@@ -2,6 +2,7 @@
 import { R, TOP } from "./physics.js";
 import { Game, HOME, LEVELS } from "./game.js";
 import { ROOMS, Scene } from "./scene.js";
+import { Hand } from "./hand.js";
 import { newCode, ScreenLink } from "./link.js";
 import { qmul, qrot } from "./pose.js";
 import { Sound } from "./sound.js";
@@ -12,7 +13,7 @@ import { $, awake, disk, tab, text } from "../util.js";
 const ui = $("screen"), sound = new Sound(), now = () => performance.now(), clamp = (a, lo, hi) => Math.max(lo, Math.min(hi, a));
 ui.hidden = false;
 // ---------- codul camerei ----------
-const code = tab.get("paleta-code") || newCode(), base = location.origin + location.pathname.replace(/index\.html$/, ""), url = base + "#" + code;
+const code = tab.get("paleta-code") || newCode(), base = location.origin + location.pathname.replace(/index\.html$/, ""), url = base + "?2#" + code; // cifra se schimbă cu protocolul, ca telefonul să nu rămână pe o pagină veche
 tab.set("paleta-code", code); text($("addr"), base.replace(/^https?:\/\//, "").replace(/\/$/, "")); text($("code"), code.slice(0, 4) + " " + code.slice(4));
 const grid = (() => { const q = qrcode(0, "L"); q.addData(url); q.make(); const n = q.getModuleCount(); return Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => q.isDark(i, j))); })();
 
@@ -20,76 +21,61 @@ let scene;
 try { scene = new Scene($("stage")); } catch (e) { text($("head"), "Browserul ăsta nu poate desena jocul."); text($("lead"), "Încearcă în Chrome, Edge, Firefox sau Safari, la zi."); $("manual").hidden = true; throw e; }
 
 // mode: lobby (aștept telefonul), pick (alege nivelul), play
-let mode = "lobby", paused = false, ready = 0, intro = 0, lost = 0, level = clamp(disk.get("paleta-level") ?? 1, 0, 2), cam = false, quiet = false, mouse = null, saved = null, resume = false, hits = 0, served = 0;
+let mode = "lobby", paused = false, ready = 0, intro = 0, lost = 0, level = clamp(disk.get("paleta-level") ?? 1, 0, 2), lens = false, tip = "", quiet = false, mouse = null, saved = null, resume = false, hits = 0, served = 0;
 const game = new Game({ on: happen, skill: disk.get("paleta-skill") ?? .35 });
 
 // ---------- camera laptopului ----------
-let glow = "", noEye = false;
-const eye = new Eye({
-  change() { const s = eye.state; ui.classList.toggle("seek", s === "search"); $("eye").hidden = s !== "search" && s !== "track"; tell(true); lobby(); },
-  glow(c) { glow = c; tell(true); }, lock() { hush(); tell(true); }, turn: () => P ? P.q : [0, 0, 0, 1],
-  frame() {
-    const c = $("eyeview"), x = c.getContext("2d"), d = eye.dot; if (c.width !== 320 || c.height !== eye.h) { c.width = 320; c.height = eye.h; } x.save(); x.scale(-1, 1); x.drawImage(eye.c, -320, 0); x.restore();
-    if (d) { x.beginPath(); x.arc(320 - d.x, d.y, Math.max(12, Math.sqrt(d.n) * .8), 0, 7); x.lineWidth = 5; x.strokeStyle = "#fff"; x.stroke(); }
-    $("eye").classList.toggle("lost", eye.live && eye.lost > .6); text($("eyetext"), eye.live && eye.lost > .6 ? "Nu văd telefonul" : "");
-  }
-});
-// ---------- paleta ----------
-let P = null, turn = 0, ahead = 0;
-// Ceasul telefonului față de al nostru: cel mai rapid pachet arată întârzierea minimă; restul e tremurat al rețelei
-function onPose(d, t) {
-  if (P && ((d.n - P.n) & 65535) > 32768) return;
-  if (P) { let k = d.ms - P.ms; if (k < -32768) k += 65536; if (k < 0) return; turn += k; } else { turn = d.ms; ahead = Infinity; }
-  const off = t - turn; if (Math.abs(off - ahead) > 1500) ahead = off; ahead = Math.min(ahead + .02, off);
-  P = { ...d, at: turn + ahead }; if (eye.live) eye.fuse.push(P.at / 1000, d.v);
+let eyeOff = disk.get("paleta-eye") === 0, canEye = null, found = 0, asked = false;
+const hand = new Hand(disk.get("paleta-mirror") || 1), many = () => (eye.all || []).length > 1, pen = $("eyepen").getContext("2d"), eye = new Eye($("eyeview"), "ai.js?v=" + AI_VERSION, { change() { tell(true); lobby(); }, frame: sketch }, hand);
+if (disk.get("paleta-flip")) hand.fuse.forced = true; // a ales el partea, din meniu
+// Dacă voia la cameră e dată de data trecută, pornește singură; altfel se cere abia când e nevoie de ea
+const allowed = async () => { try { return (await navigator.permissions.query({ name: "camera" })).state === "granted"; } catch (e) { return false; } };
+(async () => { try { canEye = (await navigator.mediaDevices.enumerateDevices()).some(d => d.kind === "videoinput"); } catch (e) { canEye = false; } if (canEye && !eyeOff) setTimeout(() => eye.warm(), 1200); tell(true); })();
+function look() { if (canEye !== false && !eyeOff) { asked = true; eye.start(disk.get("paleta-cam")); } }
+$("eye").onclick = e => { e.stopPropagation(); if (many()) eye.next().then(id => id && disk.set("paleta-cam", id)); };
+// Pe imagine: brațul, și un cerc pe mâna în care e telefonul
+function sketch() {
+  const c = pen.canvas, v = eye.video, w = c.width = 480, h = c.height = Math.round(480 * (v.videoHeight || 9) / (v.videoWidth || 16)), m = eye.man, i = eye.fuse.used; if (!m || i == null) return;
+  const l = m.l, at = k => [l[k * 4] * w, l[k * 4 + 1] * h], A = [11 + i, 13 + i, 15 + i].map(at), g = m.h[i], R = h * .085, sure = eye.fuse.sure; pen.lineCap = pen.lineJoin = "round"; pen.strokeStyle = "#fff"; pen.globalAlpha = sure ? 1 : .5; pen.lineWidth = 7;
+  const d = Math.hypot(A[2][0] - A[1][0], A[2][1] - A[1][1]) || 1, k = Math.max(0, 1 - R / d); pen.beginPath(); pen.moveTo(...at(12 - i)); A.slice(0, 2).forEach(p => pen.lineTo(...p)); pen.lineTo(A[1][0] + (A[2][0] - A[1][0]) * k, A[1][1] + (A[2][1] - A[1][1]) * k); pen.stroke();
+  if (g.ok) { pen.beginPath(); pen.arc(g.u * w, g.v * h, R, 0, 7); if (sure) { pen.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--you"); pen.fill(); } pen.stroke(); }
 }
-const soft = (x, lim) => Math.abs(x) < lim * .7 ? x : Math.sign(x) * lim * (.7 + .3 * Math.tanh((Math.abs(x) / lim - .7) / .3));
-function hand(t) {
-  if (mouse) return mouse.pose();
-  if (!P || t - P.at > 1500) return null;
-  // puțin în viitor, cât întârzie drumul și desenul
-  const s = clamp((t - P.at + 20) / 1000, 0, .07), seen = eye.live && eye.zero, K = seen ? [1.9, 1.9, 1.3] : cam ? [1.6, 1.6, 1.3] : [1.7, 1.7, 1.25], at = seen ? eye.fuse.p : P.p, a = Math.hypot(...P.w) * s, k = a > 1e-5 ? Math.sin(a / 2) / Math.hypot(...P.w) : 0;
-  const q = qmul([P.w[0] * k, P.w[1] * k, P.w[2] * k, Math.cos(a / 2)], P.q), d = at.map((x, i) => (x + P.v[i] * s) * K[i]);
-  const p = [HOME[0] + soft(d[0], 1.05), HOME[1] + soft(d[1], d[1] < 0 ? .36 : .75), HOME[2] + soft(d[2], .75)];
-  // mijlocul lamei e mai sus de mână decât mijlocul telefonului, deci o mișcare din încheietură îl duce mai repede
-  const r = qrot(q, [0, .09, 0]), w = P.w, v = P.v.map(x => x * 1.25);
-  return { p, q, v: [v[0] + w[1] * r[2] - w[2] * r[1], v[1] + w[2] * r[0] - w[0] * r[2], v[2] + w[0] * r[1] - w[1] * r[0]] };
-}
-
 // ---------- legătura ----------
 const link = window.paletaLink = new ScreenLink({
-  pose: onPose,
+  pose: (d, t) => hand.packet(d, t),
   join() {
-    P = null; lost = 0; if (mouse) { mouse = null; ui.classList.remove("mouse"); saved = null; mode = "lobby"; intro = 0; game.idle(); hush(); }
-    if (mode === "lobby") { scene.burst(); scene.flip = 0; sound.play("join"); mode = saved ? "play" : "pick"; ready = 0; lobby(); if (!noEye) eye.open(); }
+    hand.leave(); lost = 0; asked = false; if (mouse) { mouse = null; ui.classList.remove("mouse"); saved = null; mode = "lobby"; intro = 0; game.idle(); hush(); }
+    if (mode === "lobby") { scene.burst(); scene.flip = 0; sound.play("join"); mode = saved ? "play" : "pick"; ready = 0; lobby(); allowed().then(ok => { if (ok) look(); }); }
     if (mode === "play") { paused = true; resume = false; ready = 0; say("Meciul te așteaptă.", "Continuă de pe telefon."); }
     tell(true);
   },
   change() { tell(true); },
   msg(m) {
-    if (m.c === "beat") return;
-    if (m.c === "start") { cam = !!m.cam; const k = clamp(m.l | 0, 0, 2); if (mode === "play" && saved && saved.level === k && paused) ready = 0; else { level = k; begin(); } }
-    else if (m.c === "seek") { if (eye.stream) { eye.search(); say("Întoarce ecranul telefonului spre laptop.", "Ține-l drept, în cadru, nemișcat. Clipește ca să-l găsesc."); } }
-    else if (m.c === "noeye") { noEye = true; eye.close("no"); hush(); }
+    if (m.c === "beat") return; if (m.c === "p") return hand.ping(now() - m.p);
+    if (m.c === "start") { lens = !!m.lens; found = 0; if (!lens) look(); const k = clamp(m.l | 0, 0, 2); if (mode === "play" && saved && saved.level === k && paused) ready = 0; else { level = k; begin(); } }
+    else if (m.c === "flip") { eye.fuse.flip(); disk.set("paleta-mirror", eye.fuse.mirror); disk.set("paleta-flip", 1); }
+    else if (m.c === "eye") { eyeOff = !m.v; disk.set("paleta-eye", m.v ? 1 : 0); m.v ? look() : eye.stop(); }
     else if (m.c === "ready") { if (!ready) { ready = now(); if (paused && !intro) pause(false); } }
     else if (m.c === "pause") { if (mode === "play") pause(true); }
     else if (m.c === "resume") pause(false);
     else if (m.c === "menu") { mode = "pick"; saved = null; paused = false; game.idle(); hush(); lobby(); }
-    else if (m.c === "cam") cam = !!m.v;
+    else if (m.c === "lens") lens = !!m.v;
     else if (m.c === "mute") { quiet = !!m.v; sound.mute(quiet); }
-    else if (m.c === "center") eye.live && eye.center(), scene.wave(game.reach, [0, 0, 1], .2, .5, .9);
+    else if (m.c === "center") scene.wave(game.reach, [0, 0, 1], .2, .5, .9);
     else if (m.c === "away") link.heard = Math.min(link.heard, now() - 2400);
     tell(true);
   }
 });
 link.open(code);
 
+setInterval(() => { if (link.alive) link.send({ p: Math.round(now() * 10) / 10 }); }, 800);
+
 // Starea, trimisă telefonului când se schimbă și măcar o dată pe secundă
 let sent = "", sentAt = 0;
 function tell(force) {
   if (!link.peer) return; const t = now(), g = game;
   const since = g.time - (g.t0 || 0), relax = mode !== "play" || intro || g.phase === "point" || g.phase === "over" && !g.again || g.phase === "serve" && g.turn === 1 || g.phase === "rally" && g.turn === 1 && since > .22;
-  const s = { ph: mode === "pick" || mode === "lobby" ? "pick" : paused ? "pause" : !ready ? "wait" : g.phase === "over" ? "over" : "play", sc: g.score, lv: level, r: relax ? 1 : 0, w: g.winner, q: quiet ? 1 : 0, rd: ready ? 1 : 0, cm: eye.state, gl: glow }, key = JSON.stringify(s);
+  const s = { ph: mode === "pick" || mode === "lobby" ? "pick" : paused ? "pause" : !ready ? "wait" : g.phase === "over" ? "over" : "play", sc: g.score, lv: level, r: relax ? 1 : 0, w: g.winner, q: quiet ? 1 : 0, rd: ready ? 1 : 0, cm: canEye === false ? "none" : eye.state, tp: mode === "play" && intro && ready ? tip : "" }, key = JSON.stringify(s);
   if (!force && key === sent && t - sentAt < 1000) return; sent = key; sentAt = t; link.send({ s });
 }
 
@@ -100,7 +86,7 @@ function hush() { $("say").classList.remove("on"); clearTimeout(sayTimer); }
 function lobby() {
   const L = $("lobby"), on = mode !== "play"; L.classList.toggle("off", !on); if (!on) return; L.classList.toggle("linked", mode === "pick");
   text($("head"), mode === "pick" ? "Alege nivelul pe telefon." : saved ? "Telefonul s-a deconectat." : "Scanează paleta cu telefonul.");
-  if (mode === "pick" && eye.state === "ask") text($("head"), "Dă voie la cameră pe laptop."); text($("lead"), saved ? "Redeschide pagina pe telefon sau scanează din nou. Scorul rămâne." : "De aici încolo, telefonul e paleta ta.");
+  text($("lead"), saved ? "Redeschide pagina pe telefon sau scanează din nou. Scorul rămâne." : "De aici încolo, telefonul e paleta ta.");
 }
 function pause(on) { if (paused === on) return; paused = on; if (on) say("Pauză", mouse ? "Apasă Spațiu ca să continui." : "Continuă de pe telefon."); else { hush(); if (game.winner != null && game.phase === "idle") begin(); else if (game.phase === "rally" || game.phase === "idle" && !intro) game.setServe(); } }
 
@@ -146,30 +132,65 @@ const root = document.documentElement, full = () => { try { document.fullscreenE
 ui.addEventListener("dblclick", e => { if (!mouse && !e.target.closest("button")) full(); });
 addEventListener("keydown", e => { sound.wake(); if (e.key === "f" || e.key === "F") full(); else if (e.key === " " && mode === "play") { e.preventDefault(); pause(!paused); tell(true); } else if (e.key === "Escape" && mouse) leaveMouse(); });
 let curTimer; function wakeCursor() { ui.classList.toggle("still", !!mouse); clearTimeout(curTimer); curTimer = setTimeout(() => ui.classList.add("still"), 2500); } wakeCursor();
-function hint() { const s = !sound.ready && !quiet; text($("hint"), "Click pentru sunet, F pentru ecran complet"); $("hint").classList.toggle("on", s && (mode !== "play" || now() - intro < 9000)); }
+// fără legătură directă, mișcarea face ocol prin internet și paleta rămâne în urmă: merită spus
+let linkedAt = 0;
+function hint() { const far = link.alive && !link.direct && !mouse, s = !sound.ready && !quiet && (mode !== "play" || now() - intro < 9000); linkedAt = far ? linkedAt || now() : 0; const slow = far && now() - linkedAt > 7000; text($("hint"), slow ? "Pune telefonul pe același Wi-Fi, ca paleta să nu rămână în urmă" : "Click pentru sunet, F pentru ecran complet"); $("hint").classList.toggle("on", slow || s); }
 sound.wake(); setInterval(hint, 500);
 // nimeni nu atinge calculatorul cât joacă, deci ecranul trebuie ținut aprins
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && mode !== "lobby") awake(); });
 
+// ---------- până la primul serviciu ----------
+// Ce mai are de făcut jucătorul; null = poate începe meciul
+function greet(T) {
+  if (mouse) return T - intro > 900 ? null : [""];
+  if (!ready) return ["Ține telefonul ca pe o paletă.", "Drept, cu spatele spre ecran. Stai o clipă nemișcat."];
+  const w = T - ready, go = ["Mișcă telefonul. Paleta te urmează."];
+  if (hand.lens) { found = found || T; return T - found < 1600 ? go : null; }
+  if (lens && w < 4500) return ["Mișcă puțin telefonul.", "Camera lui se uită în jur, ca să știe unde e."];
+  if (!asked) look();
+  if (eye.state === "ask" && w < 25000) return ["Dă voie la cameră pe laptop.", "Cu ea văd unde ții mâna. Imaginea nu pleacă de aici."];
+  if (eye.state === "on" && w < 16000) {
+    if (eye.ai === "vine") return ["Pornesc camera…"];
+    if (eye.ai === "gata") {
+      if (!eye.person) return ["Nu te văd.", "Stai cu fața la laptop, la un pas sau doi, cu lumina aprinsă." + (many() ? " Click pe imagine pentru altă cameră." : "")];
+      if (!eye.fuse.ready) return ["Mișcă telefonul stânga-dreapta.", "Îți caut mâna."];
+      if (!found) { found = T; sound.play("join"); disk.set("paleta-mirror", eye.fuse.mirror); } return T - found < 1100 ? ["Te-am prins!"] : null;
+    }
+  }
+  return w < 2200 ? go : null;
+}
+// Imaginea camerei: mare cât te caută, apoi mică, în colț
+let gone = 0, lensAt = 0;
+function watch(T) {
+  if (hand.lens) lensAt = T; else if (mode === "play" && !intro && !mouse && !asked && T - lensAt > 2500) look(); // camera telefonului s-a pierdut: intră cea a laptopului
+  const on = eye.state === "on" && !hand.lens && !mouse && mode !== "lobby", big = on && mode === "play" && !!intro && !!ready && !paused; $("eye").hidden = !on; ui.classList.toggle("seek", big); $("eyebox").classList.toggle("raw", eye.fuse.mirror < 0); $("eyebox").classList.toggle("turn", !!eye.turned); eye.rest(hand.lens);
+  if (!on || eye.ai !== "gata") return text($("eyetext"), ""); if (eye.live) gone = T;
+  text($("eyetext"), big || T - gone < 1300 ? "" : !eye.person ? "Nu te văd" : eye.body.far < .5 ? "Dă-te puțin mai în spate" : "Nu-ți văd mâna");
+}
+
 // ---------- bucla ----------
-function resize() { scene.pixel = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3.9e6 / (innerWidth * innerHeight))); scene.size(innerWidth, innerHeight); } addEventListener("resize", resize);
-let last = 0, slow = 0, count = 0, warm = 0, bad = 0;
+function resize() { scene.pixel = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2.6e6 / (innerWidth * innerHeight))); scene.size(innerWidth, innerHeight); } addEventListener("resize", resize);
+// Dacă placa video nu ține pasul, scade rezoluția, nu fluiditatea. La pornire nu se judecă nimic: atunci se încarcă tot.
+let last = 0, since = 0, slow = 0, count = 0, drops = 0, rounds = 0, bad = 0, good = 0, ups = 0;
+function pace(raw, t) {
+  since = since || t; if (t - since < 2500 || raw > 1000) return; slow += raw; count++; if (raw > 24) drops++; if (slow < (rounds < 10 ? 700 : 1500)) return;
+  const ms = slow / count, late = drops / count; slow = count = drops = 0; rounds++; bad = ms > 120 || ms > 60 && scene.q <= .5 ? bad + 1 : 0; good = ms < 18 && late < .03 ? good + 1 : 0;
+  if (bad > 5) scene.flatten(); else if ((ms > 20.5 || late > .2) && scene.q > .5) { scene.quality(Math.max(.5, scene.q * (ms > 30 ? .7 : .85))); if (ups) ups = 9; } else if (good > 4 && scene.q < 1 && ups < 2) { ups++; good = 0; scene.quality(Math.min(1, scene.q * 1.18)); }
+}
 function frame(t) {
   requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || .016), raw = t - last; last = t;
-  // dacă placa video nu ține pasul, scade rezoluția, nu fluiditatea
-  if (raw < 1000 && !eye.busy) { slow += raw; count++; if (slow > 1500) { const ms = slow / count; if (warm++) { bad = ms > 110 || ms > 42 && scene.q <= .5 ? bad + 1 : 0; if (bad > 1) scene.flatten(); else if (ms > 21 && scene.q > .5) scene.quality(Math.max(.5, scene.q * .8)); } slow = count = 0; } }
+  pace(raw, t);
   const T = now();
   // Telefonul a tăcut: întâi pauză, poate revine singur; apoi codul iese din nou în față, iar scorul rămâne
   if (!mouse && mode !== "lobby") {
     if (link.alive) { if (lost) { lost = 0; if (mode === "play" && resume) { resume = false; pause(false); } } }
     else if (!lost) { lost = T; if (mode === "play" && !paused) { resume = true; pause(true); say("Aștept telefonul…"); } }
-    else if (T - lost > 5500) { lost = 0; resume = false; if (mode === "pick" || intro) saved = null; mode = "lobby"; paused = false; intro = 0; P = null; link.forget(); scene.qr(grid); scene.held = 0; scene.flip = null; game.idle(); hush(); lobby(); }
+    else if (T - lost > 5500) { lost = 0; resume = false; if (mode === "pick" || intro) saved = null; mode = "lobby"; paused = false; intro = 0; hand.leave(); link.forget(); scene.qr(grid); scene.held = 0; scene.flip = null; game.idle(); hush(); lobby(); }
   }
-  game.exact = !mouse && eye.live; if (mouse) mouse.step(dt);
-  const h = mode === "play" || P ? hand(T) : null;
-  if (h) game.setPad(h.p, qrot(h.q, [0, 0, -1]), h.v, qrot(h.q, [0, 1, 0]), qrot(h.q, [1, 0, 0]));
-  if (mode === "play" && intro && ready && T - Math.max(ready, intro) > (mouse ? 900 : 2200)) { intro = 0; game.start(level); }
-  if (mode === "play" && intro && ready && !mouse && T - ready < 1900) say("Mișcă telefonul. Paleta te urmează.");
+  if (mouse) mouse.step(dt); const h = mouse ? mouse.pose() : hand.pose(t, dt, eye.open);
+  game.slack = mouse || hand.by === "lens" ? 0 : .08; if (h) game.setPad(h.p, qrot(h.q, [0, 0, -1]), h.v, qrot(h.q, [0, 1, 0]), qrot(h.q, [1, 0, 0]));
+  if (mode === "play" && intro && !paused) { const m = greet(T); tip = m ? m[0] : ""; if (!m) { intro = 0; hush(); game.start(level); } else if (m[0]) say(...m); }
+  watch(T);
   if (mode !== "play" || !paused || game.phase === "idle") game.update(dt);
   show(dt, h); tell();
 }
@@ -182,4 +203,4 @@ function show(dt, h) {
   scene.update(dt, mode === "play" ? "play" : "lobby", { you: h ? { p: g.reach, q: h.q } : null, bot: g.bot, ball: [b[0] + f[0], b[1] + f[1], b[2] + f[2]], rally: play && !paused && g.phase === "rally" ? g.rally : 0, server: play && !intro && g.phase !== "over" ? g.server : null, shade: play ? clamp((g.rally - 4) / 18, 0, .8) + (near ? .3 : 0) : 0, meet, fast: clamp((speed - 5) / 8, 0, 1), tint: scene.now[g.hitter ? "print" : "you"], cut: scene.cut }); scene.cut = false; scene.render();
 }
 // Fișierele de font întâi, ca cifrele de pe perete să fie ale noastre
-Promise.race([Promise.all([document.fonts.load("900 60px Cifre", "0123456789"), document.fonts.load("850 60px Anybody", "TuBotl")]), new Promise(r => setTimeout(r, 2500))]).finally(() => { scene.score(["Cifre", "Anybody"]); scene.write(0, "0", true); scene.write(1, "0", true); scene.write(2, "", true); scene.qr(grid); resize(); lobby(); window.paleta = { eye, game, scene, sound, get mode() { return mode; } }; requestAnimationFrame(frame); });
+Promise.race([Promise.all([document.fonts.load("900 60px Cifre", "0123456789"), document.fonts.load("850 60px Anybody", "TuBotl")]), new Promise(r => setTimeout(r, 2500))]).finally(() => { scene.score(["Cifre", "Anybody"]); scene.write(0, "0", true); scene.write(1, "0", true); scene.write(2, "", true); scene.qr(grid); resize(); lobby(); window.paleta = { eye, hand, game, scene, sound, get mode() { return mode; } }; requestAnimationFrame(frame); });

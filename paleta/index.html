@@ -16,7 +16,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=ddaec0cc">
+<link rel="stylesheet" href="style.css?v=de2f0a05">
 </head>
 <body>
 <noscript>Jocul are nevoie de JavaScript.</noscript>
@@ -30,7 +30,7 @@
     <p id="manual">Nu merge camera? Deschide <b id="addr"></b> pe telefon și scrie codul <b id="code"></b>.<br>Nu ai telefonul la tine? <button id="mouse" type="button">Joacă cu mouse-ul</button></p>
   </div>
   <div id="say" aria-live="polite"><p id="say1"></p><p id="say2"></p></div>
-  <div id="eye" hidden><canvas id="eyeview"></canvas><p id="eyetext"></p></div>
+  <div id="eye" hidden><div id="eyebox"><video id="eyeview" muted playsinline></video><canvas id="eyepen"></canvas></div><p id="eyetext"></p></div>
   <p id="hint"></p>
 </div>
 
@@ -50,16 +50,14 @@
   <section id="p-wait"><i class="dot"></i><h1 id="waith">Caut ecranul…</h1><p id="waitp"></p></section>
 
   <section id="p-pick">
-    <header><h1>Alege nivelul</h1><p>Stai cu fața la ecran, cu loc în jur, și ține bine telefonul.</p></header>
+    <header><h1>Alege nivelul</h1><p>Stai cu fața la ecran, cu loc în jur, și ține bine telefonul.</p><p id="wifi" hidden>Pune telefonul pe același Wi-Fi cu ecranul, ca paleta să nu rămână în urmă.</p></header>
     <button class="band" data-level="0" type="button"><b>Ușor</b><span>Paleta se întinde singură spre minge.</span></button>
     <button class="band" data-level="1" type="button"><b>Mediu</b><span>Botul se reglează după cum joci.</span></button>
     <button class="band" data-level="2" type="button"><b>Greu</b><span>Te descurci aproape singur.</span></button>
-    <label id="lens" hidden><input type="checkbox" id="lensin"><i></i><span><b>Urmărire cu camera</b>Paleta se mută exact cât muți mâna. Are nevoie de lumină.</span></label>
+    <label id="lens" hidden><input type="checkbox" id="lensin"><i></i><span><b>Camera telefonului</b>Îți simte mâna cel mai bine. Îți cere voie o dată.</span></label>
   </section>
 
-  <section id="p-hold"><svg id="gauge" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle id="gaugein" cx="50" cy="50" r="46"/></svg><h1 id="holdh">Ține-l drept, cu spatele spre ecran.</h1></section>
-
-  <section id="p-glow"><h1 id="glowh">Întoarce-l cu ecranul spre laptop.</h1><p>Pune luminozitatea la maxim. Două atingeri iuți deschid meniul.</p><button id="noeye" type="button">Joacă fără cameră</button></section>
+  <section id="p-hold"><svg id="gauge" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle id="gaugein" cx="50" cy="50" r="46"/></svg><h1 id="holdh">Ține-l ca pe o paletă, cu spatele spre ecran.</h1></section>
 
   <section id="p-play">
     <i id="mark"></i><i id="thumb"></i>
@@ -70,7 +68,9 @@
   <section id="p-menu">
     <h1 id="menuh">Pauză</h1><p id="menup"></p>
     <button id="resume" class="big" type="button">Continuă</button>
-    <button id="recenter" type="button">Recalibrează paleta</button>
+    <button id="recenter" type="button">Recentrează paleta</button>
+    <button id="flip" type="button" hidden>Inversează stânga cu dreapta</button>
+    <button id="eyebtn" type="button" hidden>Oprește camera laptopului</button>
     <button id="level" type="button">Schimbă nivelul</button>
     <button id="mute" type="button">Oprește sunetul</button>
   </section>
@@ -80,8 +80,10 @@
 <script>
 // telefonul care a scanat codul primește paleta; orice ecran mare primește masa
 (function () {
+  // browserul poate ține câteva minute o versiune veche a paginii; dacă a apărut alta, o ia pe aceea
+  try { fetch(location.pathname, { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (h) { var re = /screen\.js\?v=(\w+)/, a = h.match(re), b = document.documentElement.innerHTML.match(re); if (a && b && a[1] !== b[1] && sessionStorage.getItem("tv-nou") !== a[1]) { sessionStorage.setItem("tv-nou", a[1]); location.reload(); } }).catch(function () {}); } catch (e) {}
   var small = Math.min(screen.width, screen.height) < 600 && matchMedia("(pointer: coarse)").matches, s = document.createElement("script");
-  s.src = location.hash.length > 6 || small ? "phone.js?v=0e20448d" : "screen.js?v=0cb45823"; document.body.appendChild(s);
+  s.src = location.hash.length > 6 || small ? "phone.js?v=89c94b93" : "screen.js?v=739fcb6c"; document.body.appendChild(s);
 })();
 </script>
 </body>

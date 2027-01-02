@@ -2,6 +2,13 @@
   "name": "intrebarea-gresita",
   "private": true,
   "type": "module",
-  "scripts": { "build": "node build.mjs && node build-paleta.mjs", "test": "node --test" },
-  "devDependencies": { "esbuild": "^0.25.0", "three": "0.188.0" }
+  "scripts": {
+    "build": "node build.mjs && node build-paleta.mjs",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@mediapipe/tasks-vision": "^1.5.0",
+    "esbuild": "^0.25.0",
+    "three": "0.188.0"
+  }
 }

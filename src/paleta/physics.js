@@ -145,7 +145,7 @@ const soft = (a, lim) => lim * Math.tanh(a / lim);
 
 // Ce iese din lovitura jucătorului. Pornește de la ciocnirea adevărată, apoi o aduce spre masă cât permite nivelul.
 // L: help = cât îndreaptă paleta, slack = cât poți greși unghiul fără să pierzi mingea, wide = cât de tare contează direcția,
-// push = cât de repede trebuie să plece mingea ca lovitura să fie socotită lovitură; o paletă ținută pe loc nu ajunge
+// push = cât de repede trebuie să plece mingea ca să treacă fileul; cu 0, și o paletă doar ținută în drum o trimite înapoi, încet
 export function stroke(b, n, v, L, isServe) {
   const hx = unit([n[0], n[1], n[2]]);
   let m = dot([b[3] - v[0], b[4] - v[1], b[5] - v[2]], hx) > 0 ? hx.map(a => -a) : hx;
@@ -156,7 +156,7 @@ export function stroke(b, n, v, L, isServe) {
   if (!isServe && ahead < L.push) return { v: [raw.v[0] * .6, Math.min(raw.v[1], 1.1), -Math.min(ahead, 1.8)], w, power: 0, T: 1, off: 0, weak: true };
   // direcția: unde ar duce-o linia dreaptă până în adâncimea mesei
   const deep = .74 + .4 * clamp((ahead - 3) / 7, 0, 1), to = [0, -deep];
-  const line = p[0] * .35 + raw.v[0] / ahead * (p[2] + deep) * L.wide;
+  const line = p[0] * .35 + raw.v[0] / Math.max(ahead, 2.6) * (p[2] + deep) * L.wide;
   to[0] = soft(line, HW * .86);
   const lost = Math.abs(line) - HW * L.edge;
   if (lost > 0) to[0] = Math.sign(line) * Math.min(HW + lost * .6, 1.6);

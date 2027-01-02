@@ -4,7 +4,7 @@ export async function canSee() { try { return !!navigator.xr && await navigator.
 
 // Trebuie pornită dintr-o atingere. onPose(loc, rotație, secunde, sigur), onEnd când se oprește.
 export async function see(root, onPose, onEnd) {
-  const session = await navigator.xr.requestSession("immersive-ar", { requiredFeatures: ["local"], optionalFeatures: ["dom-overlay"], domOverlay: { root } });
+  const session = await navigator.xr.requestSession("immersive-ar", { requiredFeatures: ["local", "dom-overlay"], domOverlay: { root } });
   let over = false; const stop = () => { if (!over) { over = true; onEnd(); } };
   session.addEventListener("end", stop);
   try {
